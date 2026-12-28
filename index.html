@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#100b26" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23e8503a' stroke='%23100b26' stroke-width='8'/%3E%3Cpath d='M6 50h88' stroke='%23100b26' stroke-width='8'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23fff' stroke='%23100b26' stroke-width='7'/%3E%3C/svg%3E" />
+    <title>PokéArena — Prisma da Liga</title>
+    <style>
+      body { margin: 0; background: #0a0d16; }
+      #loading { position: fixed; inset: 0; z-index: 60; background: #0a0d16; color: #fff; font-family: 'Outfit Variable', system-ui, sans-serif; transition: opacity .5s ease; }
+      #loading.done { opacity: 0; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Arena de batalha 3D"></canvas>
+      <div id="vignette" aria-hidden="true"></div>
+
+      <div id="world-ui" class="hidden" aria-hidden="true">
+        <div id="lock-reticle">
+          <b></b>
+        </div>
+        <div id="damage-layer"></div>
+        <div id="floating-banner"></div>
+      </div>
+
+      <div id="cutscene" class="hidden" aria-hidden="true">
+        <div class="cs-bar top"></div>
+        <div class="cs-bar bottom"></div>
+        <div class="cs-caption">
+          <strong id="cs-title"></strong>
+        </div>
+        <div id="cs-skip"><span>Clique ou Espaço para pular</span></div>
+        <div class="cs-flash"></div>
+      </div>
+
+      <div id="hud" class="hidden"></div>
+      <div id="menu" class="overlay hidden"></div>
+      <div id="pause" class="overlay hidden"></div>
+      <div id="result" class="overlay hidden"></div>
+
+      <div id="loading">
+        <div class="ld-bg" id="ld-bg"></div>
+        <div class="ld-row"><span id="ld-label"></span><strong id="ld-pct">0</strong></div>
+        <div class="ld-bar"><i id="ld-fill"></i></div>
+      </div>
+
+      <div id="rotate-hint">
+        <strong>PokéArena 3D</strong>
+        <span>Use um computador com teclado e mouse para entrar na arena.</span>
+      </div>
+      <div id="fatal-error" class="hidden"></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

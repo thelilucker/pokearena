@@ -1,0 +1,20 @@
+{
+  "name": "pokearena-prisma-da-liga",
+  "version": "1.0.0",
+  "description": "Arena fighter 3D em terceira pessoa com criaturas inspiradas em Pokémon.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}

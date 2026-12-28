@@ -1,0 +1,10 @@
+Solte as músicas aqui (mp3, ogg, m4a ou wav). O jogo as encontra pelo nome:
+
+menu     toca no menu
+luta     toca em todas as lutas
+
+Para uma arena ter música própria, use o nome dela:
+estadio, nave, floresta, cidade, deserto, neve, caverna, praia
+
+Exemplo: menu.mp3, luta.mp3, praia.mp3
+Elas repetem sozinhas e seguem o volume "Música" das configurações.

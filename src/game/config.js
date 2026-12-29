@@ -4,7 +4,7 @@
 
 export const ARENA_RADIUS = 25;
 export const GRAVITY = 30;
-export const BATTLE_TIME = 120;
+export const BATTLE_TIME = 180;
 export const TURN_SPEED = 13;
 
 // Defesa ativa: a guarda absorve ataques frontais, mas a barra se esgota.
@@ -59,16 +59,19 @@ export const HEIGHTS = {
 
 // Ajuste fino do equilíbrio: [vida, dano], medido em torneios bot contra bot.
 export const BALANCE = {
-  pikachu: [1.13, 1.33], charmander: [1.01, 1.02], squirtle: [0.94, 0.83], bulbasaur: [0.89, 0.76], ursaring: [0.93, 0.84], heracross: [0.99, 0.99],
-  noctowl: [1.05, 1.12], croagunk: [1.10, 1.25], marowak: [1.02, 1.11], aggron: [0.94, 0.87], scizor: [1.05, 1.11], mismagius: [0.92, 0.78],
-  skarmory: [1.08, 1.19], magmortar: [1.01, 1.02], feraligatr: [1.01, 1.02], cacturne: [0.93, 0.85], elekid: [1.13, 1.34], metagross: [0.97, 0.93],
-  aurorus: [0.95, 0.88], salamence: [0.99, 0.99], houndoom: [1.04, 1.11], granbull: [0.95, 0.89], umbreon: [1.02, 1.10],
+  pikachu: [1.12, 1.31], charmander: [1.01, 1.02], squirtle: [0.89, 0.77], bulbasaur: [0.92, 0.79], ursaring: [0.93, 0.84], heracross: [0.99, 0.99],
+  noctowl: [1.08, 1.15], croagunk: [1.10, 1.25], marowak: [1.01, 1.10], aggron: [0.94, 0.87], scizor: [1.03, 1.08], mismagius: [0.96, 0.82],
+  skarmory: [1.08, 1.19], magmortar: [0.99, 1.00], feraligatr: [1.01, 1.01], cacturne: [0.96, 0.88], elekid: [1.14, 1.35], metagross: [0.96, 0.92],
+  aurorus: [0.98, 0.91], salamence: [1.00, 1.01], houndoom: [1.04, 1.11], granbull: [0.98, 0.92], umbreon: [1.03, 1.11],
 };
 
 export const GRAB = {
   range: 3.15,
   cooldown: 3.5,
   whiffCooldown: 1.2,
+  throwOut: 2,       // força do arremesso para longe (multiplica `throw` de grab-moves.js)
+  throwUp: 1.15,     // e para cima
+  throwMin: 17,      // ninguém arremessa mais fraco do que isto
 };
 
 export const TYPES = {
@@ -246,7 +249,7 @@ export const CHARACTERS = {
     radius: 0.58,
     blurb: 'Tanque com escudo, giro de repulsão e um canhão de água que derrete quem fica parado.',
     stats: { velocidade: 3, ataque: 3, alcance: 4, vida: 5 },
-    ai: { minRange: 5.5, maxRange: 9.5, hop: 0.04 },
+    ai: { minRange: 2.4, maxRange: 5.5, hop: 0.04 },
     basic: {
       name: 'Punhos de Maré',
       steps: [
@@ -316,7 +319,7 @@ export const CHARACTERS = {
       {
         key: 'Q', slot: 0, name: 'Chicote de Cipó', icon: 'vine', kind: 'meleeArc', cooldown: 3.5, castTime: 0.24,
         desc: 'Açoite longo em cone que puxa o adversário para perto.',
-        range: 8.6, halfAngle: 0.62, damage: 11, knockback: 2.2, pull: 2.0, stun: 0.24, hitstop: 0.036,
+        range: 7, halfAngle: 0.62, damage: 11, knockback: 2.2, pull: 2.0, stun: 0.24, hitstop: 0.036,
         interrupt: true, color: '#62e07a',
       },
       {
@@ -334,8 +337,8 @@ export const CHARACTERS = {
       },
       {
         key: 'F', slot: 3, name: 'Síntese', icon: 'heal', kind: 'heal', cooldown: 11.5, castTime: 0.26,
-        desc: 'Absorve a luz da arena e recupera 28 de vida.',
-        heal: 28, vfx: 'heal', color: '#86ff70',
+        desc: 'Absorve a luz da arena e recupera 18 de vida.',
+        heal: 18, vfx: 'heal', color: '#86ff70',
       },
     ],
   },
@@ -460,7 +463,7 @@ export const CHARACTERS = {
     radius: 0.62,
     blurb: 'Estrategista dos céus. Controla a distância com rajadas de vento, ciclones e um voo rasante de bico afiado.',
     stats: { velocidade: 3, ataque: 3, alcance: 5, vida: 3 },
-    ai: { minRange: 5.5, maxRange: 10.5, hop: 0.06 },
+    ai: { minRange: 4.2, maxRange: 8.5, hop: 0.06 },
     basic: {
       name: 'Bicadas Noturnas',
       steps: [
@@ -952,7 +955,7 @@ export const CHARACTERS = {
       {
         key: 'Q', slot: 0, name: 'Chicote de Espinhos', icon: 'vine', kind: 'meleeArc', cooldown: 3.6, castTime: 0.24,
         desc: 'Açoite longo em cone que puxa o rival para perto.',
-        range: 8.4, halfAngle: 0.6, damage: 11.5, knockback: 2.2, pull: 1.9, stun: 0.24,
+        range: 7, halfAngle: 0.6, damage: 11.5, knockback: 2.2, pull: 1.9, stun: 0.24,
         hitstop: 0.036, interrupt: true, color: '#4fd46b',
       },
       {
@@ -971,8 +974,8 @@ export const CHARACTERS = {
       },
       {
         key: 'F', slot: 3, name: 'Fotossíntese', icon: 'heal', kind: 'heal', cooldown: 13, castTime: 0.26,
-        desc: 'Absorve a luz da arena e recupera 28 de vida.',
-        heal: 28, vfx: 'heal', color: '#86ff70',
+        desc: 'Absorve a luz da arena e recupera 18 de vida.',
+        heal: 18, vfx: 'heal', color: '#86ff70',
       },
     ],
   },
@@ -1091,7 +1094,7 @@ export const CHARACTERS = {
     radius: 0.76,
     blurb: 'Gigante glacial de pescoço longo. Castiga de longe com gelo, avalanches e um raio congelante.',
     stats: { velocidade: 1, ataque: 4, alcance: 5, vida: 5 },
-    ai: { minRange: 6.5, maxRange: 11.5, hop: 0.02 },
+    ai: { minRange: 5.0, maxRange: 9.0, hop: 0.02 },
     basic: {
       name: 'Cauda Glacial',
       steps: [
@@ -1353,7 +1356,7 @@ export const ARENAS = {
   estadio: { id: 'estadio', name: 'Estádio', desc: 'Coliseu lotado, com telão central, tochas, LEDs e torcida que reage à luta', color: '#8fb4ff', icon: 'stadium' },
   nave: { id: 'nave', name: 'Nave', desc: 'Convés panorâmico de uma nave estelar, com galáxias e planetas nas janelas', color: '#8f8cff', icon: 'ship' },
   floresta: { id: 'floresta', name: 'Floresta', desc: 'Santuário na mata fechada, com terraços, riacho e passarelas', color: '#8be889', icon: 'tree' },
-  cidade: { id: 'cidade', name: 'Cidade', desc: 'Praça portuária à noite, com vitrines acesas, letreiros, bonde e lua cheia', color: '#ff8ed0', icon: 'city' },
+  cidade: { id: 'cidade', name: 'Cidade', desc: 'Praça portuária em dia de sol, com vitrines, toldos, bonde e feira', color: '#ff8ed0', icon: 'city' },
   deserto: { id: 'deserto', name: 'Deserto', desc: 'Templo entre dunas e cactos, vigiado por quatro colossos de pedra', color: '#ffc46b', icon: 'desert' },
   neve: { id: 'neve', name: 'Neve', desc: 'Lago congelado diante de uma vila iluminada, sob a aurora', color: '#bfe6ff', icon: 'snow' },
   caverna: { id: 'caverna', name: 'Caverna', desc: 'Geodo com paredões em terraços, cascatas, lago e cristais acesos', color: '#c9a0ff', icon: 'cave' },

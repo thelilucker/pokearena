@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
 
+const BASE = import.meta.env.BASE_URL || '/'; // o site pode estar numa subpasta (GitHub Pages)
+
 const cache = new Map();
 const loader = new ColladaLoader();
 
@@ -46,8 +48,8 @@ function sinkBehindFace(material) {
 export async function loadTrainerModel(side) {
   if (cache.has(side)) return cache.get(side);
   const url = side === 'player'
-    ? '/models/trainers/red/tr0022_00_red.dae'
-    : '/models/trainers/chase/tr0001_00_hero.dae';
+    ? BASE + 'models/trainers/red/tr0022_00_red.dae'
+    : BASE + 'models/trainers/chase/tr0001_00_hero.dae';
   const promise = new Promise((resolve, reject) => loader.load(url, (data) => resolve(data.scene), undefined, reject));
   cache.set(side, promise);
   const root = await promise;
@@ -95,8 +97,8 @@ export async function loadPokeball(kind = 'poke', open = false) {
   const openKey = `ball:${base}:open`;
   if (!cache.has(openKey)) {
     const url = base === 'great'
-      ? '/models/pokeballs/greatball/ob0203_00_greatballOpenCollada.dae'
-      : '/models/pokeballs/pokeball/ob0204_00_monsterballOpenCollada.dae';
+      ? BASE + 'models/pokeballs/greatball/ob0203_00_greatballOpenCollada.dae'
+      : BASE + 'models/pokeballs/pokeball/ob0204_00_monsterballOpenCollada.dae';
     const promise = new Promise((resolve, reject) => loader.load(url, (data) => resolve(data.scene), undefined, reject));
     cache.set(openKey, promise.then((root) => {
       root.traverse((o) => { if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });

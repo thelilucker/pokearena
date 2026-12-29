@@ -1,7 +1,7 @@
 // As oito arenas do jogo, com desenho próprio e geradas por código.
 // Cada construtor devolve { group, tint, update(time, dt), react?(kind, info) }.
 import * as THREE from 'three';
-import { addLights, addSky, addStars, glowSprite } from './world-kit.js';
+import { addLights, addSky, glowSprite } from './world-kit.js';
 import { addNightSky } from './world-weather.js';
 import { paintMaterial } from './paint-textures.js';
 import { aimed, arcade, chalet, column, guardian, obelisk, temple, treeDeck } from './arena-builds.js';
@@ -142,17 +142,14 @@ function buildFloresta(renderer) {
 const gustOn = (grass, kind, i) => { if (kind !== 'basic') grass.gust(i?.x || 0, i?.z || 0, kind === 'ko' || kind === 'special' ? 1.6 : 0.8); };
 
 // ================================================================== CIDADE
-// Praça de uma cidade portuária à noite: sobrados coloridos, torre do
+// Praça de uma cidade portuária de dia, com sol e céu limpo: sobrados coloridos, torre do
 // relógio, estufa, canteiros, varais de bandeirinhas e bonde.
 function buildCidade(renderer) {
   const s = scene('cidade', 37, 'plaster'), { group, rng, b } = s;
-  cloudSky(group, { top: '#060b28', mid: '#17245c', horizon: '#54457f', cover: 0.5, cloud: '#5a689c', shade: '#141c46', sun: '#fff4d6', sunDir: [-0.42, 0.42, -0.8] });
-  addStars(group, 520, 0xffffff, 1.5, 0.9);
-  // lua com halo
-  { const m = new THREE.Mesh(new THREE.SphereGeometry(17, 40, 24), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false })); m.position.set(-215, 215, -410); group.add(m); const g = glowSprite('#ffeec2', 130, 0.42); g.position.copy(m.position); group.add(g); }
+  cloudSky(group, { top: '#2f7fd6', mid: '#7cc0ee', horizon: '#e4f3f6', cover: 0.46, cloud: '#ffffff', shade: '#b4cfe8', sun: '#fff4d0', sunDir: [-0.42, 0.62, -0.66] });
   addLights(group, {
-    hemi: [0x93a4e6, 0x3a3358, 1.35], sunColor: 0xb4c6ff, sunInt: 1.25, sunPos: [-24, 40, -32],
-    rimColor: 0xff9ac0, rimInt: 0.35, rimPos: [28, 14, 24], fillColor: 0xffc27a, fillInt: 0.45, fillPos: [10, 10, 30],
+    hemi: [0xe6f3ff, 0xa89478, 1.5], sunColor: 0xfff0cc, sunInt: 3.0, sunPos: [-24, 42, -30],
+    rimColor: 0xbfe2ff, rimInt: 0.6, rimPos: [28, 14, 24], fillColor: 0xffdcb0, fillInt: 0.35, fillPos: [10, 10, 30],
   });
   battleFloor(group, renderer, rng, {
     base: '#c9b79a', line: 'rgba(255,252,240,.85)', soft: 'rgba(80,120,150,.2)', tex: 'stone',
@@ -176,10 +173,10 @@ function buildCidade(renderer) {
 
   const pane = (x, y, z, w, h, o = {}) => {
     b.add(G.box, o.frame || '#fbf4e6', { p: [x, y, z], s: [w + 0.3, h + 0.3, 0.22], sharp: true });
-    // dois terços das janelas acesas, com cortinas
-    const on = o.lit || rng() < 0.64;
-    if (on) { const tone = o.lit ? '#ffe2a6' : rng.pick(['#ffcf86', '#ffbe6c', '#ffdfa6', '#f7b27a', '#cfe2ff']); b.add(G.box, tone, { p: [x, y, z + 0.09], s: [w, h, 0.12], glow: true }); if (!o.lit) for (const e of [-1, 1]) b.add(G.box, mix(tone, '#a8562e', 0.5), { p: [x + e * w * 0.36, y, z + 0.1], s: [w * 0.26, h, 0.12], glow: true }); }
-    else b.add(G.box, '#2f3d63', { p: [x, y, z + 0.09], s: [w, h, 0.12], sharp: true, tex: 'plain', shade: 0.5 });
+    // vidro claro com reflexo do céu; parte das janelas com cortina, vitrines com fundo quente
+    b.add(G.box, o.lit ? '#d9c49a' : rng.pick(['#7fb2d4', '#8fc0dc', '#6fa3c8']), { p: [x, y, z + 0.09], s: [w, h, 0.12], sharp: true, tex: 'plain', shade: o.lit ? 0.35 : 0.3 });
+    if (!o.lit && rng() < 0.55) { const tone = rng.pick(['#fff6e2', '#f6dcc0', '#dfeaf2']); for (const e of [-1, 1]) b.add(G.box, tone, { p: [x + e * w * 0.36, y, z + 0.1], s: [w * 0.26, h, 0.12], sharp: true, tex: 'plain' }); }
+    if (!o.lit) b.add(G.box, '#d8eefa', { p: [x - w * 0.12, y + h * 0.3, z + 0.1], s: [w * 0.3, h * 0.2, 0.12], sharp: true, tex: 'plain', shade: 0 });
     b.add(G.box, o.frame || '#fbf4e6', { p: [x, y, z + 0.13], s: [0.09, h, 0.12], sharp: true }).add(G.box, o.frame || '#fbf4e6', { p: [x, y + h * 0.12, z + 0.13], s: [w, 0.09, 0.12], sharp: true });
     b.add(G.box, '#e9dcc4', { p: [x, y - h / 2 - 0.2, z + 0.14], s: [w + 0.6, 0.18, 0.5], sharp: true, tex: 'stone' });
     if (o.shutter) for (const e of [-1, 1]) { b.add(G.box, o.shutter, { p: [x + e * (w * 0.75 + 0.2), y, z + 0.06], s: [w * 0.5, h + 0.12, 0.14], sharp: true, tex: 'wood' }); for (let k = 0; k < 5; k++) b.add(G.box, mix(o.shutter, '#000000', 0.22), { p: [x + e * (w * 0.75 + 0.2), y - h * 0.36 + k * h * 0.18, z + 0.14], s: [w * 0.4, 0.05, 0.05], sharp: true }); }
@@ -204,15 +201,14 @@ function buildCidade(renderer) {
     for (let q = 1; q < floors; q++) for (let k = 0; k < n; k++) pane((k - (n - 1) / 2) * (w / n), 2.6 + q * 3.4, f, 1.05, 1.75, { frame: trim, shutter, flowers: near && (k + q) % 2 ? rng.pick(['#e8506a', '#ffd45e', '#f7a8d0']) : null });
     // térreo: vitrine, porta e toldo listrado
     const door = Math.floor(rng() * n);
-    // letreiro luminoso em bandeira: xícara, estrela, peixe ou flor
+    // letreiro em bandeira: xícara, estrela, peixe ou flor
     if (near) {
       const k = Math.floor(rng() * 4), col = ['#ff9a5c', '#ffe27a', '#6fe6ff', '#ff8fd0'][k], sx = w / 2 - 1.1, sy = 5.5;
       b.add(G.box, '#2a3350', { p: [sx, sy, f + 1.15], s: [0.16, 1.9, 1.7], tex: 'plain' }).add(G.box, '#38505a', { p: [sx, sy + 1.05, f + 0.6], s: [0.08, 0.08, 1.4], sharp: true });
       for (const e of [-1, 1]) { const ring = (R, n2, amp, p0 = 0) => Array.from({ length: n2 * 4 + 1 }, (_, i) => { const a = (i / (n2 * 4)) * TAU + p0, q = R * (1 + amp * Math.cos(a * n2)); return [Math.cos(a) * q, Math.sin(a) * q]; });
-        const side = (pts) => b.add(limbGeometry(pts.map(([u, v]) => [sx + e * 0.12, sy + v, f + 1.15 + u]), [0.05, 0.05], { sides: 6, segs: pts.length * 3 }), col, { glow: true });
+        const side = (pts) => b.add(limbGeometry(pts.map(([u, v]) => [sx + e * 0.12, sy + v, f + 1.15 + u]), [0.05, 0.05], { sides: 6, segs: pts.length * 3 }), col, { tex: 'plain', shade: 0 });
         if (k === 0) { side([[-0.42, 0.18], [-0.36, -0.36], [0.2, -0.36], [0.28, 0.18], [-0.42, 0.18]]); side([[0.27, 0.08], [0.52, 0.02], [0.24, -0.22]]); side([[-0.18, 0.34], [-0.08, 0.48], [-0.16, 0.62]]); } else if (k === 1) side(ring(0.46, 5, 0.34, Math.PI / 2)); else if (k === 2) { side([[-0.5, 0], [-0.1, 0.3], [0.34, 0], [-0.1, -0.3], [-0.5, 0]]); side([[0.34, 0], [0.62, 0.24], [0.62, -0.24], [0.34, 0]]); } else { side(ring(0.44, 6, 0.24)); side(ring(0.15, 1, 0)); }
       }
-      const g = glowSprite(col, 3.4, 0.38), a = ry; g.position.set(x + Math.cos(a) * sx + Math.sin(a) * (f + 1.15), sy, z - Math.sin(a) * sx + Math.cos(a) * (f + 1.15)); group.add(g);
     }
     for (let k = 0; k < n; k++) {
       const wx = (k - (n - 1) / 2) * (w / n);
@@ -244,7 +240,7 @@ function buildCidade(renderer) {
     for (const e of [-1, 1]) {
       b.add(G.box, '#c9baa2', { p: at(76, e * 5, 0.2), r: [0, ry, 0], s: [2.6, 0.36, 74], sharp: true, tex: 'stone', shade: 0 });
       for (let k = 0; k < 4; k++) { const [x, , z] = at(59 + k * 13.4, e * 11.4); house(x, z, ry + (e > 0 ? -Math.PI / 2 : Math.PI / 2), { w: 12.4, d: 9.6, floors: 2 + ((k + n) % 3), wall: walls[(k * 3 + n + (e > 0 ? 1 : 4)) % 8], roof: roofs[(k + n) % 4], shutter: shut[(k + n) % 5], awning: k < 2 ? awn[(k + n + (e > 0 ? 0 : 2)) % 4] : null, brick: (k + n) % 4 === 3, near: k < 2 }); }
-      for (let k = 0; k < 4; k++) { const [x, y, z] = at(48 + k * 15, e * 4.3, 0.36); b.add(G.taper, '#38505a', { p: [x, y + 2.1, z], s: [0.11, 4.2, 0.11] }).add(G.ball, '#fff3cc', { p: [x, y + 4.4, z], s: [0.28, 0.34, 0.28], glow: true }).add(G.cone, '#38505a', { p: [x, y + 4.78, z], s: [0.32, 0.22, 0.32] }); }
+      for (let k = 0; k < 4; k++) { const [x, y, z] = at(48 + k * 15, e * 4.3, 0.36); b.add(G.taper, '#38505a', { p: [x, y + 2.1, z], s: [0.11, 4.2, 0.11] }).add(G.ball, '#fff3cc', { p: [x, y + 4.4, z], s: [0.28, 0.34, 0.28], tex: 'plain', shade: 0.1 }).add(G.cone, '#38505a', { p: [x, y + 4.78, z], s: [0.32, 0.22, 0.32] }); }
     }
     for (let k = -3; k <= 3; k++) b.add(G.box, '#f4efe2', { p: at(39.4, k * 1.06, 0.21), r: [0, ry, 0], s: [0.62, 0.05, 2.6], sharp: true, shade: 0 });
     // varal entre as fachadas
@@ -264,11 +260,11 @@ function buildCidade(renderer) {
   for (const [y, w, hh, c, t] of [[4, 11, 8, '#b98a6a', 'blocks'], [15, 7.6, 14, '#e6cfa8', 'blocks'], [25, 8.4, 6.4, '#f0dcb8', 'stone'], [31, 6.2, 5.6, '#e6cfa8', 'stone']]) b.add(G.box, c, { p: [0, y, 0], s: [w, hh, w], sharp: true, tex: t }).add(G.box, '#fbf1dc', { p: [0, y + hh / 2, 0], s: [w + 0.9, 0.6, w + 0.9], sharp: true, tex: 'stone' });
   for (let q = 0; q < 4; q++) {
     const c = Math.cos(q * Math.PI / 2), n = Math.sin(q * Math.PI / 2), at = (r, y, u = 0) => [n * r + c * u, y, c * r - n * u], ry = q * Math.PI / 2;
-    b.add(G.cyl, '#5f7f94', { p: at(4.2, 25), r: aimed(Math.PI / 2, ry, 0), s: [2.7, 0.3, 2.7] }).add(G.cyl, '#fff0c4', { p: at(4.32, 25), r: aimed(Math.PI / 2, ry, 0), s: [2.35, 0.3, 2.35], glow: true });
+    b.add(G.cyl, '#5f7f94', { p: at(4.2, 25), r: aimed(Math.PI / 2, ry, 0), s: [2.7, 0.3, 2.7] }).add(G.cyl, '#fff0c4', { p: at(4.32, 25), r: aimed(Math.PI / 2, ry, 0), s: [2.35, 0.3, 2.35], tex: 'plain', shade: 0 });
     for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; b.add(G.box, '#4a4a58', { p: at(4.5, 25 + Math.cos(a) * 1.95, Math.sin(a) * 1.95), r: aimed(0, ry, -a), s: [0.13, k % 3 ? 0.28 : 0.5, 0.06], sharp: true }); }
     b.add(G.box, '#4a4a58', { p: at(4.54, 25.55, -0.36), r: aimed(0, ry, 0.6), s: [0.17, 1.4, 0.06], sharp: true }).add(G.box, '#4a4a58', { p: at(4.56, 25.75, 0.48), r: aimed(0, ry, -0.55), s: [0.11, 1.9, 0.06], sharp: true });
     for (const u of [-1.5, 0, 1.5]) b.add(G.box, '#6f5a50', { p: at(3.12, 31, u), r: [0, ry, 0], s: [0.85, 3.2, 0.1], sharp: true });
-    for (let k = 0; k < 3; k++) b.add(G.box, '#ffcf86', { p: at(3.82, 11 + k * 3.8), r: [0, ry, 0], s: [1.1, 2.2, 0.1], glow: true });
+    for (let k = 0; k < 3; k++) b.add(G.box, '#6fa3c8', { p: at(3.82, 11 + k * 3.8), r: [0, ry, 0], s: [1.1, 2.2, 0.1], sharp: true, tex: 'plain' });
     b.add(G.cone, '#5f7f94', { p: at(3.6, 34.8, 3.6), s: [0.7, 2, 0.7] });
   }
   b.add(G.cone, '#5f7f94', { p: [0, 38.6, 0], r: [0, Math.PI / 4, 0], s: [4.4, 9, 4.4], tex: 'tiles' }).add(G.ball, '#f0c95a', { p: [0, 43.4, 0], s: 0.55 });
@@ -277,7 +273,7 @@ function buildCidade(renderer) {
   b.add(G.box, '#a89a86', { p: [0, 0.7, 0], s: [22, 1.4, 11], sharp: true, tex: 'blocks' });
   for (let i = -5; i <= 5; i++) { const x = i * 2.1, pts = []; for (let k = 0; k <= 8; k++) { const t = Math.PI * (k / 8); pts.push([x, 1.4 + Math.sin(t) * 6.4, Math.cos(t) * 5.2]); } b.add(limbGeometry(pts, [0.13, 0.13], { sides: 7, segs: 20 }), '#f4f7f2', { tex: 'plain' }); if (i < 5) for (let k = 0; k < 4; k++) b.leaves.rosette(rng, k % 2 ? 'fern' : 'palm', x + 1, 1.6 + (k === 1 ? 2 : 0), -3 + k * 2, 2.2, '#4fa25a', 7, 0.8); }
   b.at();
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 21, 28, 1, true, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0xbfe6ee, emissive: 0x9fd8a0, emissiveIntensity: 0.55, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }));
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.2, 21, 28, 1, true, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0xbfe6ee, emissive: 0xbfe6ee, emissiveIntensity: 0.12, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
   glass.rotation.set(0, 0, Math.PI / 2); glass.scale.set(1.23, 1, 1); glass.position.set(0, 1.4, 52); group.add(glass);
 
   // mobiliário urbano
@@ -287,7 +283,7 @@ function buildCidade(renderer) {
     b.at(x, 0, z, -a);
     if (i % 2) {
       b.add(G.cyl, '#38505a', { p: [0, 0.25, 0], s: [0.34, 0.5, 0.34] }).add(G.taper, '#38505a', { p: [0, 2.5, 0], s: [0.13, 4.6, 0.13] }).add(G.ball, '#38505a', { p: [0, 1.3, 0], s: 0.19 });
-      for (const e of [-1, 1]) b.add(limbGeometry([[0, 4.3, 0], [0, 4.9, e * 0.5], [0, 4.7, e * 0.95]], [0.06, 0.045], { sides: 7, segs: 8 }), '#38505a').add(G.ball, '#fff3cc', { p: [0, 4.36, e * 0.95], s: [0.27, 0.33, 0.27], glow: true }).add(G.cone, '#38505a', { p: [0, 4.75, e * 0.95], s: [0.3, 0.22, 0.3] });
+      for (const e of [-1, 1]) b.add(limbGeometry([[0, 4.3, 0], [0, 4.9, e * 0.5], [0, 4.7, e * 0.95]], [0.06, 0.045], { sides: 7, segs: 8 }), '#38505a').add(G.ball, '#fff3cc', { p: [0, 4.36, e * 0.95], s: [0.27, 0.33, 0.27], tex: 'plain', shade: 0.1 }).add(G.cone, '#38505a', { p: [0, 4.75, e * 0.95], s: [0.3, 0.22, 0.3] });
       b.add(G.cone, '#38505a', { p: [0, 4.95, 0], s: [0.12, 0.5, 0.12] });
       lamps.push([x, 4.4, z]);
     } else {
@@ -313,7 +309,7 @@ function buildCidade(renderer) {
     for (const e of [p, q]) b.add(G.cyl6, '#38505a', { p: [e[0], 5.5, e[2]], s: [0.04, 1.1, 0.04] });
     b.add(limbGeometry([0, 0.25, 0.5, 0.75, 1].map((t) => c.getPoint(t).toArray()), [0.02, 0.02], { sides: 4, segs: 12 }), '#ffffff');
     for (let k = 1; k < 15; k++) { const v = c.getPoint(k / 15); b.add(G.cone, ['#e8604f', '#ffd45e', '#3f93a8', '#fdf8ee'][k % 4], { p: [v.x, v.y - 0.27, v.z], r: aimed(Math.PI, ry, 0), s: [0.24, 0.5, 0.02], shade: 0 }); }
-    for (let k = 0; k < 15; k++) { const v = c.getPoint((k + 0.5) / 15); b.add(bulb, ['#ffe6a8', '#ffd07a', '#fff3d0'][k % 3], { p: [v.x, v.y - 0.1, v.z], s: 0.09, glow: true }); }
+    for (let k = 0; k < 15; k++) { const v = c.getPoint((k + 0.5) / 15); b.add(bulb, ['#ffe6a8', '#ffd07a', '#fff3d0'][k % 3], { p: [v.x, v.y - 0.1, v.z], s: 0.09, tex: 'plain', shade: 0 }); }
   }
   // mesas de café
   for (let i = 0; i < 12; i++) {
@@ -339,32 +335,23 @@ function buildCidade(renderer) {
   }
   for (let i = 0; i < 26; i++) { const [x, z] = polar(rng.pick([0.95, 2.05, 4.1, 5.4]) + rng.range(-0.05, 0.05), 27.4 + rng.range(-0.8, 0.8)); pigeon(b, rng, x, 0, z); }
   for (let i = 0; i < 40; i++) { const a = (i / 40) * TAU, [x, z] = polar(a, 35.4); if (nearAxis(x, z, 6) || inStreet(a, 0.15)) continue; bush(b, rng, x, 0.3, z, 0.62, '#4f9a4a', i % 3 ? null : '#f7a8c8'); b.add(G.box, '#c9baa2', { p: [x, 0.3, z], r: [0, -a, 0], s: [0.9, 0.5, 2.6], tex: 'stone' }); }
-  // luz dos postes: halos, poças no chão e alguns pontos de luz reais
-  const spill = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, vertexShader: 'varying vec2 vU; void main(){ vU=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 vU; void main(){ float d=length(vU)*2.; float a=pow(max(0.,1.-d),2.); gl_FragColor=vec4(vec3(1.,.66,.3)*a*.5,1.); }' });
-  const pool = (x, y, z, q) => { const m = new THREE.Mesh(new THREE.CircleGeometry(q, 28), spill); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); group.add(m); };
-  lamps.forEach(([x, y, z], i) => { const g = glowSprite('#ffcf86', 5.4, 0.5); g.position.set(x, y, z); group.add(g); pool(x, 0.05, z, 6.5); if (i % 2 === 0) { const l = new THREE.PointLight(0xffb45e, 90, 24, 1.7); l.position.set(x * 0.93, 4.6, z * 0.93); group.add(l); } });
-  for (const a of streets) for (let k = 0; k < 4; k++) for (const e of [-1, 1]) { const d = 48 + k * 15, x = Math.cos(a) * d - Math.sin(a) * e * 4.3, z = Math.sin(a) * d + Math.cos(a) * e * 4.3, g = glowSprite('#ffcf86', 4.4, 0.45); g.position.set(x, 4.8, z); group.add(g); pool(x, 0.42, z, 4.6); }
-  for (const [x, y, z, c, q] of [[0, 25, -50.5, '#fff0c4', 15], [0, 5, 48, '#b8f0a8', 22]]) { const g = glowSprite(c, q, 0.34); g.position.set(x, y, z); group.add(g); }
-  // luzes da cidade alta, ao longe
-  for (let i = 0; i < 260; i++) { const [x, z] = polar(rng() * TAU, rng.range(118, 146)); b.add(bulb, rng.pick(['#ffcf86', '#ffe6b0', '#9fc4ff', '#ff9a6a']), { p: [x, rng.range(1, 15) * rng(), z], s: rng.range(0.16, 0.34), glow: true }); }
+  // colinas arborizadas ao longe, por trás dos telhados
+  for (let i = 0; i < 26; i++) { const [x, z] = polar((i / 26) * TAU + rng() * 0.1, rng.range(134, 146)); b.add(G.ball, mix('#7fae7a', '#a9cdb4', rng()), { p: [x, -6, z], s: [rng.range(22, 34), rng.range(14, 26), rng.range(18, 26)], tex: 'leafy', shade: 0.25 }); }
   b.build(group);
 
   const tram = new THREE.Group(), t = new Batch('plain');
   t.add(G.box, '#3f8f8a', { p: [0, 1.25, 0], s: [2.3, 1.5, 7.4] }).add(G.box, '#fbf1da', { p: [0, 2.6, 0], s: [2.25, 1.4, 7.2] }).add(G.box, '#3f8f8a', { p: [0, 3.45, 0], s: [2.5, 0.35, 7.8] }).add(G.box, '#f0c95a', { p: [0, 1.95, 0], s: [2.36, 0.12, 7.46], sharp: true }).add(G.box, '#4a5560', { p: [0, 0.4, 0], s: [1.9, 0.5, 6.6] });
-  for (const e of [-1, 1]) { for (let k = 0; k < 5; k++) t.add(G.box, '#ffdc98', { p: [e * 1.12, 2.65, -2.8 + k * 1.4], s: [0.08, 0.95, 1.1], glow: true }); t.add(G.box, '#ffdc98', { p: [0, 2.65, e * 3.6], s: [1.8, 0.95, 0.08], glow: true }).add(G.ball, '#fff3cc', { p: [0, 1.4, e * 3.72], s: 0.24, glow: true }); for (const k of [-2.2, 2.2]) t.add(G.cyl, '#39424c', { p: [e * 0.95, 0.34, k], r: [0, 0, Math.PI / 2], s: [0.34, 0.16, 0.34] }); }
+  for (const e of [-1, 1]) { for (let k = 0; k < 5; k++) t.add(G.box, '#8fc4de', { p: [e * 1.12, 2.65, -2.8 + k * 1.4], s: [0.08, 0.95, 1.1], sharp: true }); t.add(G.box, '#8fc4de', { p: [0, 2.65, e * 3.6], s: [1.8, 0.95, 0.08], sharp: true }).add(G.ball, '#fff3cc', { p: [0, 1.4, e * 3.72], s: 0.24, glow: true }); for (const k of [-2.2, 2.2]) t.add(G.cyl, '#39424c', { p: [e * 0.95, 0.34, k], r: [0, 0, Math.PI / 2], s: [0.34, 0.16, 0.34] }); }
   t.build(tram); group.add(tram);
   // trânsito: táxis e ciclistas dividem o anel do bonde; pedestres na calçada
   const traffic = [[1.55, car(group), 33.4], [3.75, car(group), 33.4], [0.85, cyclist(group, rng), 34], [2.6, cyclist(group, rng), 32.9], [4.7, cyclist(group, rng), 33.8]];
   const folks = Array.from({ length: 13 }, (_, i) => ({ w: walker(group, rng), a: (i / 13) * TAU + rng() * 0.3, d: i % 2 ? 1 : -1, r: i % 2 ? 39.9 : 39.1, v: rng.range(0.85, 1.15) }));
-  // faróis: feixe e mancha de luz à frente de bonde e táxis
-  const cone = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying float vZ; void main(){ vZ=uv.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying float vZ; void main(){ gl_FragColor=vec4(vec3(1.,.9,.66)*.2*vZ*vZ,1.); }' });
-  for (const [root, y, z] of [[tram, 1.4, 3.8], [traffic[0][1].root, 0.85, 2.3], [traffic[1][1].root, 0.85, 2.3]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(1.7, 7.5, 18, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 3.75), cone); m.position.set(0, y, z); root.add(m); const g = glowSprite('#fff0c0', 2.6, 0.5); g.position.set(0, y, z + 0.1); root.add(g); const q = new THREE.Mesh(new THREE.CircleGeometry(3, 24), spill); q.rotation.x = -Math.PI / 2; q.scale.set(0.8, 1.6, 1); q.position.set(0, 0.06, z + 5); root.add(q); }
-  const petals = motes(group, rng, { count: 130, colors: ['#ffd98a', '#ffe9b8', '#ffb87a'], size: 3.4, top: 15, speed: 0.35, sway: 1.6 });
+  const petals = motes(group, rng, { count: 110, colors: ['#ffc4d8', '#ffffff', '#ffe0ea'], size: 3.4, top: 15, speed: 0.35, sway: 1.6, additive: false });
   const sparks = fireworks(group, ['#ffd45e', '#ff8fa0', '#7fe6ff', '#c79bff']);
   s.tick.push((time, dt) => { sparks.update(dt); const a = time * 0.13; tram.position.set(Math.cos(a) * 33.4, 0, Math.sin(a) * 33.4); tram.rotation.y = -a; petals.update(time);
     for (const [o, v, r] of traffic) { const q = a + o; v.root.position.set(Math.cos(q) * r, 0, Math.sin(q) * r); v.root.rotation.y = -q; v.update(time); }
     for (const f of folks) { const q = f.a + f.d * time * 0.032 * f.v; f.w.root.position.set(Math.cos(q) * f.r, 0.16, Math.sin(q) * f.r); f.w.root.rotation.y = -q + (f.d > 0 ? 0 : Math.PI); f.w.update(time, f.v); } });
-  return finish(s, { fog: 0x2a2f62, density: 0.0036, exposure: 1.12, barrier: 0x8fdcff, stone: '#b9a88e' }, { react(kind) { if (kind === 'ko') sparks.launch(16); else if (kind === 'special') sparks.launch(2); } });
+  return finish(s, { fog: 0xcfe6f2, density: 0.0022, exposure: 1.0, barrier: 0x8fdcff, stone: '#b9a88e' }, { react(kind) { if (kind === 'ko') sparks.launch(16); else if (kind === 'special') sparks.launch(2); } });
 }
 
 // ================================================================= DESERTO

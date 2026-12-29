@@ -1,6 +1,8 @@
 # PokéArena — Prisma da Liga
 
-Jogo de luta **3D em tempo real** no navegador, em terceira pessoa, inspirado em arena fighters como *Naruto Ultimate Ninja Storm* e *Dragon Ball Z: Budokai Tenkaichi 3*. Escolha entre **22 lutadores** — de Pikachu, Charmander, Squirtle e Bulbasaur a pesados como Aggron, Metagross, Salamence e Scizor —, cada um com tipo, atributos, combo básico, quatro habilidades únicas e um golpe especial de agarrão, e enfrente uma IA em três dificuldades em uma de oito arenas com tema próprio. Também é possível montar um **duelo espelhado**: o mesmo Pokémon dos dois lados.
+**Jogue no navegador:** https://thelilucker.github.io/pokearena/ (computador com teclado ou controle)
+
+Jogo de luta **3D em tempo real** no navegador, em terceira pessoa, inspirado em arena fighters como *Naruto Ultimate Ninja Storm* e *Dragon Ball Z: Budokai Tenkaichi 3*. Escolha entre **23 lutadores** — de Pikachu, Charmander, Squirtle e Bulbasaur a pesados como Aggron, Metagross, Salamence e Scizor, além de Umbreon —, cada um com tipo, atributos, combo básico, quatro habilidades únicas e um golpe especial de agarrão, e enfrente uma IA em quatro dificuldades (incluindo o modo Treino, com o bot parado) em uma de oito arenas com tema próprio. Também é possível montar um **duelo espelhado**: o mesmo Pokémon dos dois lados.
 
 > **Projeto aberto, de fã e sem fins comerciais.** Pokémon, os modelos 3D e as texturas de jogo são propriedade da Nintendo / Creatures Inc. / GAME FREAK inc. Este projeto não é afiliado nem endossado por essas empresas. Veja [Créditos e licenças](#créditos-e-licenças).
 
@@ -25,10 +27,11 @@ A **engrenagem** do menu e da pausa abre as configurações: volumes (geral, mú
 | `Esc` | Pausar / retomar |
 | `M` | Ligar / desligar o som |
 | `Enter` | Confirmar o item destacado; sem cursor, começa a luta |
+| Clique / `Espaço` / `Enter` | Pular a entrada da luta |
 
 ### Controle (layout Xbox)
 
-Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start** no menu transforma esse controle em **P2 local** (Start ou `B` de novo sai). Com um só controle, o P1 fica no teclado e mouse; com dois, cada um usa o seu.
+Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start** no menu transforma esse controle em **P2 local** (Start ou `B` de novo sai). Com um só controle, o P1 fica no teclado e mouse; com dois, cada um usa o seu. Na entrada da luta, `A` ou `B` pula a cutscene de abertura.
 
 | Botão | Menu | Luta |
 | --- | --- | --- |
@@ -54,6 +57,7 @@ Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start**
 - O **agarrão** (atacar segurando a guarda) ignora a guarda, quebra a defesa do rival e dispara uma cutscene de ataque especial (câmera cinematográfica, golpes encadeados e arremesso). Dash com invulnerabilidade escapa do agarrão. Cada Pokémon tem o seu especial de agarrão, listado na tabela de lutadores.
 - O rival também defende e agarra, com frequência que cresce conforme a dificuldade.
 - O rival troca de estratégia conforme a dificuldade (Fácil, Normal, Difícil): reação, agressividade, esquivas e frequência de habilidades mudam.
+- No modo **Treino** o bot fica parado de propósito, sem atacar, defender ou usar habilidades, para praticar combos e golpes.
 - Escolha o mesmo Pokémon para os dois lados para um **duelo espelhado** — na tela de resultado, você está sempre à esquerda.
 
 ---
@@ -84,8 +88,9 @@ Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start**
 | **Salamence** | Dragão | Dragão impetuoso de investidas e sopro | Presas de Dragão · Sopro do Dragão · Ira do Dragão · Asas do Dragão | Fúria do Dragão |
 | **Houndoom** | Sombrio | Caçador rápido de chamas sombrias | Lança-Chamas Sombrio · Mordida Sombria · Fogo Fátuo · Instinto de Caça | Cerco de Fogo Negro |
 | **Granbull** | Fada | Brutamontes resistente de presas e pisões | Presas Encantadas · Sopro Feérico · Pisotear · Carinho Curativo | Abraço de Contos de Fada |
+| **Umbreon** | Sombrio | Predador lunar veloz e resistente, de sombras e dreno | Orbe Sombria · Investida Noturna · Círculo Lunar · Sangue Frio | Cerco Lunar |
 
-O elenco cobre os 18 tipos do jogo: Elétrico, Fogo, Água e Planta têm dois representantes cada, e os outros 14 tipos têm um. Cada lutador tem vida, velocidade, pulo, alcance e combo básico de três golpes próprios (dois golpes leves + um finalizador que lança o oponente). No menu, o ícone do tipo e os quatro ícones de habilidade de cada lado mostram o elemento e o kit do lutador selecionado.
+O elenco cobre os 18 tipos do jogo: Elétrico, Fogo, Água, Planta e Sombrio têm dois representantes cada, e os outros 13 tipos têm um. Cada lutador tem vida, velocidade, pulo, alcance e combo básico de três golpes próprios (dois golpes leves + um finalizador que lança o oponente). No menu, o ícone do tipo e os quatro ícones de habilidade de cada lado mostram o elemento e o kit do lutador selecionado.
 
 ---
 
@@ -98,7 +103,7 @@ Todas são geradas por código em `arenas.js`, com geometria, texturas, luz e pa
 | **Estádio** | Coliseu com camarotes, cobertura treliçada, telão central, LEDs, tochas e torcida que reage aos golpes |
 | **Nave** | Convés panorâmico de uma nave estelar, com galáxias, planetas e buraco negro nas janelas; salto espacial no K.O. |
 | **Floresta** | Santuário na mata fechada, com terraços, riacho e passarelas; a grama se curva com os golpes |
-| **Cidade** | Praça portuária à noite, com vitrines e letreiros acesos, bonde, táxis e fogos no K.O. |
+| **Cidade** | Praça portuária em dia de sol, com vitrines, toldos, bonde, táxis e fogos no K.O. |
 | **Deserto** | Templo entre dunas, seis espécies de cacto e quatro colossos de pedra |
 | **Neve** | Lago congelado diante de uma vila, sob a aurora |
 | **Caverna** | Geodo com paredões em terraços, cascatas, lago e ponte de trilhos |
@@ -117,9 +122,11 @@ Cada arena tem 12 objetos espelhados pelo centro: quebráveis, explosivos (com b
 - Os marcados com `top: true` em `obstacles.js` (caixas, rochas, geradores, barris...) servem de plataforma: pule em cima e lute dali. O rival também sobe. O que quebra volta depois de 22 s.
 - Valores em `PROPS` (`config.js`); modelos e disposição em `obstacles.js`; regras em `battle-obstacles.js`.
 
-### Treinadores
+### Treinadores e entrada da luta
 
-Red (P1) e Chase (P2) ficam nos púlpitos das duas pontas da quadra, em todas as arenas. Eles dão uma ordem a cada habilidade, comemoram, sofrem com golpes fortes e reagem à vitória ou à derrota. Aparência e poses ficam em `trainers.js`; gatilhos, em `battle-trainers.js`.
+Red (P1) e Chase (P2) usam modelos 3D reais, com 3,60 unidades de altura, apoiados no chão a ±27,4 do centro, sem pedestais, em todas as arenas. Eles dão uma ordem a cada habilidade, comemoram, sofrem com golpes fortes e reagem à vitória ou à derrota. Aparência e poses ficam em `trainers.js` e `trainer-models.js`; gatilhos, em `battle-trainers.js`.
+
+Antes da luta começa a **entrada**: Red manda Pikachu em uma Pokébola e Chase manda o rival em uma Great Ball, com planos de câmera, voo, estouro e a aparição dos dois lutadores. A cutscene dura cerca de 4,5 s e pode ser pulada com clique, `Espaço`, `Enter` ou `A`/`B` do controle; depois vem a contagem 3, 2, 1, LUTE!. O código fica em `battle-intro.js`; as Pokébolas, em `public/models/pokeballs/` e `trainer-models.js`.
 
 ### Carregamento
 
@@ -138,19 +145,25 @@ npm run build     # build de produção em dist/
 npm run preview   # serve o build de produção localmente
 ```
 
+### Publicação
+
+Cada envio para a `main` monta o jogo e atualiza o site no GitHub Pages (`.github/workflows/publicar.yml`). Os caminhos são relativos (`base` em `vite.config.js`), então arquivos de `public/` precisam ser carregados com `import.meta.env.BASE_URL` na frente.
+
 ### Tecnologias
 
 - [Three.js](https://threejs.org/) (`three@^0.187`) — renderização 3D, animação por esqueleto (`AnimationMixer`), carregamento de glTF com Draco (`GLTFLoader`, `DRACOLoader`, `SkeletonUtils`).
 - [Vite](https://vite.dev/) — servidor de desenvolvimento e build.
 - CSS puro para HUD, menu, pausa e tela de resultado (fontes Bungee e Outfit via `@fontsource`).
-- Efeitos e som ambiente sintetizados em tempo real com WebAudio. Para ter música, solte os arquivos em `src/assets/music/` (`menu.mp3`, `luta.mp3` ou o nome da arena, como `praia.mp3`).
+- Efeitos e som ambiente sintetizados em tempo real com WebAudio. Cada arena tem sua música em `src/assets/music/` (`praia.mp3`, `cidade.mp3`…), com o volume nivelado em `TRACK_GAIN` (`audio.js`). A do menu é original, composta em código: `node scripts/musica-menu.mjs menu.wav` gera o áudio e `scripts/wav-para-mp3.ps1` converte para `menu.mp3`.
 - Sem framework de UI. Os únicos arquivos de mídia externos são os modelos 3D dos lutadores (`public/models/`).
 
 ### Estrutura
 
 ```
 public/
-  models/*.glb        modelos 3D dos 22 lutadores (Pokémon 3D API)
+  models/*.glb        modelos 3D dos 23 lutadores (Pokémon 3D API)
+  models/trainers/    modelos 3D reais de Red e Chase (Let's Go)
+  models/pokeballs/   Pokébola e Great Ball (Let's Go)
   draco/*             decodificador Draco (wasm/js) usado pelo GLTFLoader
 src/
   main.js             inicialização, showcase do lobby e loop principal
@@ -161,7 +174,7 @@ src/
     glbModels.js      pré-carga, normalização, poses e animações dos GLBs
     boneAnim.js       animação procedural por ossos dos bípedes sem clipes: ações, dano, guarda, pulo e K.O.
     animVariants.js   arquétipos de corpo (bípede/quadrúpede) e sorteio de variantes de pulo
-    quadPoses.js      coreografia procedural dos quadrúpedes (Bulbasaur, Aurorus e Houndoom): galope, guarda, golpes, pulo e K.O.
+    quadPoses.js      coreografia procedural dos quadrúpedes (Bulbasaur, Aurorus, Houndoom e Umbreon): galope, guarda, golpes, pulo e K.O.
     models.js         modelos procedurais de reserva + bolha de escudo
     portraits.js      geração dos retratos 3D (cards, HUD e resultado)
     arenas.js         as oito arenas
@@ -172,7 +185,8 @@ src/
     arena-grand.js    Estádio, fogos de artifício e chamas
     arena-wilds.js    colossos, cactos, túneis, cascatas, ilhas, bangalôs e barcos
     arena-life.js     moradores, ciclistas, táxis e pombos da cidade
-    trainers.js       modelo e poses dos treinadores
+    trainers.js       Red e Chase em cena: posicionamento, poses e reações
+    trainer-models.js modelos reais dos treinadores e das Pokébolas (DAE)
     obstacles.js      modelos, disposição e destroços dos obstáculos
     battle-obstacles.js colisão, cobertura, dano e impacto nos obstáculos
     battle-trainers.js ordens e reações durante a luta
@@ -186,14 +200,14 @@ src/
     battle-cinematic.js agarrão, cutscene de ataque especial e câmera cinematográfica
     battle-projectiles.js projéteis, feixes, áreas e perigos
     abilities.js      execução das habilidades
-    ai.js             IA do rival (3 dificuldades, com defesa e agarrão)
-    input.js          teclado, mouse e pointer lock
-    audio.js          efeitos e trilha sintetizados (WebAudio)
+    ai.js             IA do rival (4 dificuldades, incluindo Treino; com defesa e agarrão)
+    input.js          teclado, mouse, controle (Standard Gamepad) e pointer lock
+    audio.js          efeitos sintetizados e música do menu e das arenas (WebAudio)
     effects.js        efeitos por elemento: impacto, erupção, carga, corte, raio, feixe
     fx-sprites.js / fx-shapes.js        formas dos efeitos desenhadas em shader (sprites instanciados; raio, feixe, coluna, pontas)
     flames.js         fogo no corpo (cauda do Charmander; labaredas do Magmortar na própria malha)
     trainer-body.js / trainer-moves.js  corpo e movimentos dos treinadores (arremesso, ordens, reações, espera)
-    battle-intro.js / burst-fx.js       entrada da luta e luzes da bola
+    battle-intro.js / burst-fx.js       entrada da luta com Pokébolas, aparição dos lutadores e luzes da bola
     gaits.js          jeito de correr ou voar de cada Pokémon (campo gait em glbModels.js)
     body-solver.js    pés presos ao chão, passada por cinemática inversa e braços que desviam do tronco
     styles.js         postura, peso, ritmo e família de golpes de cada Pokémon
@@ -214,7 +228,9 @@ src/
 
 ## Modelos 3D e créditos
 
-Os lutadores usam modelos `.glb` reais obtidos do repositório aberto **[Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets)** (categoria `regular`, um arquivo por número da Pokédex — por exemplo, `25.glb` → Pikachu, `1.glb` → Bulbasaur, `212.glb` → Scizor, `210.glb` → Granbull), otimizados com Draco + WebP. Os 22 arquivos ficam em `public/models/<id>.glb` e o decodificador Draco em `public/draco/`.
+Os lutadores usam modelos `.glb` reais obtidos do repositório aberto **[Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets)** (categoria `regular`, um arquivo por número da Pokédex — por exemplo, `25.glb` → Pikachu, `1.glb` → Bulbasaur, `212.glb` → Scizor, `197.glb` → Umbreon, `210.glb` → Granbull), otimizados com Draco + WebP. Os 23 arquivos ficam em `public/models/<id>.glb` e o decodificador Draco em `public/draco/`.
+
+Os modelos de **Red**, **Chase**, da **Pokébola** e da **Great Ball** foram extraídos da ROM de *Pokémon: Let's Go, Pikachu!* fornecida pelo autor do projeto, para uso pessoal neste projeto de fã, e ficam em `public/models/trainers/` e `public/models/pokeballs/`.
 
 - **Modelos 3D e ambientes**: propriedade de **Nintendo / Creatures Inc. / GAME FREAK inc.**, disponibilizados pelo repositório citado (`regular`) e pelo acervo de cenários 3D do jogo para uso em projetos de fã. O pipeline de otimização do repositório é licenciado em MIT; a licença do repositório **não** transfere a propriedade intelectual dos personagens nem dos cenários. Os GLBs de `public/models/environments/` foram reprocessados offline por `bake-env-glb.mjs` (hierarquia assada em espaço de mundo, LODs e skins removidos) para servir como peças modulares das arenas.
 - **Animação dos lutadores**: todos são animados por ossos, em código: poses em `boneAnim.js` e `quadPoses.js`, marchas em `gaits.js`, golpes em `attacks.js` e acabamento em `body-solver.js`. O `AnimationMixer` continua disponível para um GLB novo que traga clipes (`anims`).
@@ -264,4 +280,4 @@ Pulos simples e pulos duplos sorteiam variantes com sacola embaralhada (`animVar
 - Pular/rolar a página ou trocar de aba durante a luta pausa a batalha automaticamente.
 - Os retratos 3D são gerados em tempo de execução com um renderer temporário; em GPUs muito antigas o carregamento inicial pode demorar alguns segundos.
 - Ursaring, Croagunk, Elekid, Skarmory, Magmortar e Salamence vieram sem esqueleto; `auto-rig.js` cria os ossos no carregamento.
-- Não há modo online/multiplayer; o elenco tem 22 lutadores (os dois lados podem inclusive escolher o mesmo).
+- Não há modo online/multiplayer; o elenco tem 23 lutadores (os dois lados podem inclusive escolher o mesmo).

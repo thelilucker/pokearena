@@ -15,6 +15,10 @@ for (const [path, url] of Object.entries(import.meta.glob('../assets/music/*.{mp
   TRACKS[path.replace(/^.*\/|\.\w+$/g, '').toLowerCase()] = url;
 }
 
+// Volume de cada música: os arquivos vêm gravados em alturas diferentes. Assim
+// ficam todos parecidos, e abaixo dos golpes. Arquivo novo usa o padrão.
+const TRACK_GAIN = { menu: 0.28, estadio: 0.24, nave: 0.23, floresta: 0.25, cidade: 0.18, deserto: 0.23, neve: 0.23, caverna: 0.2, praia: 0.18 };
+
 // Fundo de cada arena: ruído filtrado que vai e vem. sway é o quanto oscila, rate a velocidade.
 const AMBIENCE = {
   estadio: { type: 'bandpass', freq: 480, q: 0.6, gain: 0.06, sway: 0.25, rate: 0.17 },
@@ -83,7 +87,8 @@ class GameAudio {
 
   startScene() {
     this.startAmbience(AMBIENCE[this.arena]);
-    this.startMusic(this.arena ? TRACKS[this.arena] || TRACKS.luta : TRACKS.menu);
+    const id = this.arena || 'menu';
+    this.startMusic(TRACKS[id] || (this.arena ? TRACKS.luta : undefined), TRACKS[id] ? TRACK_GAIN[id] : undefined);
   }
 
   startAmbience(a) {
@@ -118,7 +123,7 @@ class GameAudio {
     this.ambience = { out, nodes };
   }
 
-  startMusic(url) {
+  startMusic(url, level = 0.23) {
     if (this.music?.url === url) return;
     const t = this.ctx.currentTime, old = this.music;
     if (old) { old.gain.gain.setTargetAtTime(0, t, 0.25); setTimeout(() => { old.el.pause(); old.gain.disconnect(); }, 1200); }
@@ -126,6 +131,8 @@ class GameAudio {
     if (!url) return;
     const el = new Audio(url), gain = this.ctx.createGain();
     el.loop = true;
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(level, t, 0.5);
     this.ctx.createMediaElementSource(el).connect(gain).connect(this.buses.music);
     el.play().catch(() => {}); // sem gesto ainda: resume() tenta de novo
     this.music = { url, el, gain };

@@ -212,7 +212,11 @@ export const cinematicMethods = {
       for (const p of this.world.obstacles.list) {
         if (p.broken || p === a.perch || v.pos.y > p.h || Math.hypot(p.x - v.pos.x, p.z - v.pos.z) > p.r + v.radius) continue;
         if (!p.solid) this.breakProp(p, { x: fx, z: fz });
-        else { this.damageProp(p, 0, a); v.extVel.set(0, 0, 0); }
+        else if (v.extVel.x || v.extVel.z) { // bate no sólido e cai ali mesmo, sem entrar nele
+          this.damageProp(p, 0, a); this.addShake(0.25); audio.hit(true); v.extVel.set(0, 0, 0);
+          const d = Math.hypot(v.pos.x - p.x, v.pos.z - p.z) || 1, k = (p.r + v.radius) / d;
+          v.pos.x = p.x + (v.pos.x - p.x) * k; v.pos.z = p.z + (v.pos.z - p.z) * k;
+        }
       }
       if (v.pos.y <= floor && v.vy < 0) {
         v.pos.y = floor;
@@ -249,7 +253,7 @@ export const cinematicMethods = {
     if (!c.released && t >= move.release) {
       c.released = true;
       c.kept.forEach((h) => this.effects.fx.drop(h));
-      const [out, up] = move.throw;
+      const [ahead, lift] = move.throw, out = Math.sign(ahead) * Math.max(GRAB.throwMin, Math.abs(ahead) * GRAB.throwOut), up = lift * GRAB.throwUp;
       v.extVel.set(fx * out, 0, fz * out);
       v.vy = up;
       v.grounded = false;
@@ -322,6 +326,8 @@ export const cinematicMethods = {
 
     v.pos.y = Math.max(v.pos.y, 0);
     v.grounded = v.pos.y <= 0.02;
+    // cena acabou com o rival ainda voando: ele segue o arremesso até cair
+    if (!v.grounded && !c.ko) { v.launched = 1; v.slamCooldown = 0.8; }
     v.hitStun = Math.max(v.hitStun, 0.7);
     v.flash = 0.18;
     v.pendingKO = false;

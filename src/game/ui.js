@@ -6,7 +6,6 @@ import { audio } from './audio.js';
 import { hudMethods } from './ui-hud.js';
 import { settingsMethods } from './ui-settings.js';
 import { onlineMethods } from './ui-online.js';
-import { canDownload, download, install, refresh } from './offline.js';
 import { ROUNDS, settings } from './settings.js';
 import { activePad, okButton, padLabel } from './pads.js';
 import { resetDuo, streaks } from './record.js';
@@ -116,7 +115,6 @@ export class GameUI {
           <div class="diffs" id="diff-opts">${Object.values(DIFFICULTIES).map((d) => `<button type="button" data-diff="${d.id}">${d.name}</button>`).join('')}</div>
           <kbd class="trig" data-trig="7"></kbd>
           <button class="tool" type="button" data-online title="Jogar online" aria-label="Jogar online">${icon('globe')}</button>
-          <button class="tool${canDownload ? '' : ' hidden'}" type="button" data-download title="Baixar para jogar sem internet" aria-label="Baixar para jogar sem internet">${icon('download')}</button>
           ${gearHTML}
         </div>
       </header>
@@ -142,7 +140,6 @@ export class GameUI {
     window.addEventListener('pointerdown', () => this.setCursor('p1', null));
     byId('btn-start').addEventListener('click', () => { audio.resume(); audio.ui(); this.onStart?.(); });
     this.renderMenu();
-    refresh().then((has) => { if (!has) return; const btn = menu.querySelector('[data-download]'); btn.classList.add('done'); btn.innerHTML = icon('check'); });
   }
 
   pick(key, id) {
@@ -159,28 +156,6 @@ export class GameUI {
     const side = this.onlineSide;
     if (!side) return true;
     return /^(player|rival)/.test(key) ? key.startsWith(side) : side === 'player';
-  }
-
-  // baixa o jogo inteiro e oferece instalar; já baixado, só oferece instalar
-  async saveOffline(btn) {
-    if (this.saving) return;
-    audio.ui();
-    const asked = install().catch(() => false);
-    if (btn.classList.contains('done')) { if (!await asked) this.toast('Pronto para jogar sem internet'); return; }
-    this.saving = true;
-    btn.classList.add('busy');
-    btn.textContent = '0%';
-    try {
-      await download((k) => { btn.textContent = `${Math.floor(k * 100)}%`; });
-      btn.classList.add('done');
-      this.toast('Baixado. Agora abre sem internet, neste mesmo endereço');
-      audio.select();
-    } catch {
-      this.toast(navigator.onLine ? 'O download parou. Tente de novo' : 'Sem internet para baixar');
-    }
-    this.saving = false;
-    btn.classList.remove('busy');
-    btn.innerHTML = icon(btn.classList.contains('done') ? 'check' : 'download');
   }
 
   // executa um item do menu; side é o lado que recebe o lutador escolhido
@@ -201,7 +176,6 @@ export class GameUI {
     else if (el.id === 'join') this.onJoin?.();
     else if ('gear' in d) this.openSettings();
     else if ('online' in d) this.openOnline();
-    else if ('download' in d) this.saveOffline(el);
     else return false;
     return true;
   }

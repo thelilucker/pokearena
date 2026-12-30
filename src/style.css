@@ -397,7 +397,6 @@ kbd { display: inline-block; padding: 3px 7px; border-radius: 4px; background: r
 .ping:empty { display: none; }
 .ping[data-level='fair']::before { background: #ffd23f; }
 .ping[data-level='bad']::before { background: #ff5a5f; }
-.tool.busy { font-size: max(11px, calc(15 * var(--u))); font-weight: 800; font-variant-numeric: tabular-nums; }
 .tool.on { background: #fff; color: #10141f; }
 #menu.online .diffs:not(.rounds), #menu.online [data-trig='6'], #menu.online [data-trig='7'] { display: none !important; }
 #menu.guest .maps, #menu.guest .rounds, #menu.guest [data-trig='2'] { opacity: .5; pointer-events: none; }

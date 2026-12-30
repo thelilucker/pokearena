@@ -82,16 +82,15 @@ Alvo do playtest: i3 de 8ª geração, 8 GB de RAM, RX 580, 1080p a 60 fps.
 
 https://thelilucker.github.io/pokearena/, no GitHub Pages. Cada envio para a `main` atualiza o site sozinho. Endereço de arquivo de `public/` sempre com `import.meta.env.BASE_URL` na frente; começar com `/` quebra no site.
 
-Botão Baixar (`offline.js`, `public/sw.js`): com internet, o jogo vem sempre do site; a cópia só entra sem rede. Ela só vale quando `arquivos.json` está guardado, e esse arquivo é o último a entrar. O navegador do Claude não aceita service worker: teste no Chrome, Edge ou Brave.
-
 ## Versão portátil
 
-`PokeArena-portatil.zip` é um aplicativo Electron 45 para Windows: abre com dois cliques, sem Node, navegador ou internet.
+`PokeArena-portatil.zip` é um aplicativo Electron 45 para Windows: abre com dois cliques, sem Node, navegador ou internet. Fica em https://github.com/thelilucker/pokearena/releases/latest.
 
-- O código da janela está dentro do zip, em `PokeArena/resources/app/main.js`. Vale copiá-lo para o projeto.
-- **Atualizar**: `npm run build` e trocar o conteúdo de `PokeArena/resources/app/jogo` pelo de `dist`.
-- Os arquivos são servidos pelo endereço interno `jogo://app/`, e as configurações ficam em `dados`, ao lado do `.exe`. Não inclua `dados` ao enviar.
-- Envio só particular: o pacote leva modelos e artes oficiais de Pokémon.
+- **Publicar versão nova**: mude `version` no `package.json`, envie a `main` e depois uma tag igual (`v1.2.0`). O GitHub monta o zip e cria a release (`release.yml`).
+- **Montar aqui**: `npm run build && npm run portatil` (`scripts/portatil.mjs`). A janela, o LEIA-ME, o ícone e o texto da release estão em `portatil/`.
+- O site muda a cada envio e a release, só com tag. Se o código em `src/` mudou, um portátil antigo não conecta no online com o site: publique uma release junto.
+- Os arquivos são servidos pelo endereço interno `jogo://app/`, e as configurações ficam em `dados`, ao lado do `.exe`.
+- O botão Baixar dentro do jogo foi recusado: Luiz prefere a release. `public/sw.js` só apaga a cópia de quem chegou a usá-lo.
 
 ## Detalhes que já causaram bug
 
@@ -112,6 +111,6 @@ Botão Baixar (`offline.js`, `public/sw.js`): com internet, o jogo vem sempre do
 
 ## Próximos passos
 
-1. Teste do `.exe` num Windows de verdade (ainda não confirmado) e playtest com um amigo.
+1. Playtest com um amigo, incluindo o online entre dois PCs (o `.exe` já abriu e lutou no Windows 11 do Luiz).
 2. Revisar equilíbrio e ritmo com os comentários dele.
 3. Ideias em aberto: ensinar guarda, agarrão e pulo duplo na primeira luta; opção de qualidade gráfica; relatório de teste para copiar e colar.

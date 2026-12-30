@@ -1,0 +1,42 @@
+﻿POKÉARENA - versão de teste
+
+COMO ABRIR
+1. Extraia o zip inteiro para uma pasta (não abra de dentro do zip).
+2. Abra PokeArena.exe. Não precisa instalar nada.
+3. Na primeira vez o Windows pode mostrar "O Windows protegeu o computador",
+   porque o programa não tem assinatura digital. Clique em "Mais informações"
+   e depois em "Executar assim mesmo".
+
+Precisa de Windows 10 ou 11 (64 bits). O programa já traz tudo: não usa
+navegador nem internet. Só o modo online (o globo do menu) usa internet; para
+jogar online, permita o acesso se o Windows perguntar sobre o firewall.
+F11 (ou Alt+Enter) alterna tela cheia. Para sair, feche a janela (Alt+F4).
+Ao abrir ele leva um tempo preparando as oito arenas; depois não carrega mais.
+
+COMANDOS
+W A S D            mover               Mouse         câmera
+Clique esquerdo    combo               Q E R F       habilidades
+Espaço             pulo (de novo no ar: pulo duplo)
+Shift              esquiva             Tab           travar a câmera
+Botão direito / G  guarda              Esc           pausa
+Agarrão            clique esquerdo segurando a guarda (fura a defesa do rival)
+
+COMO LUTAR
+- Quem acerta primeiro interrompe o outro. Golpes ao mesmo tempo se chocam.
+- Errar ou bater na guarda deixa você aberto: espere o rival errar e responda.
+- Erguer a guarda bem na hora do golpe anula o dano e desequilibra o rival.
+- Rival só defende? Use o agarrão.
+
+Controle: A pulo, B esquiva, X combo, Y / LB / RB / RT habilidades, LT guarda,
+LT + X agarrão. No menu, LT / RT mudam a dificuldade e Start entra como
+jogador 2.
+Os comandos podem ser trocados na engrenagem do menu.
+
+SE ALGO DER ERRADO
+- F3 mostra os quadros por segundo, a resolução e a placa de vídeo.
+  Se ficar lento, mande uma foto da tela com o F3 ligado.
+- Lento: atualize o driver de vídeo e, em notebook, ligue na tomada.
+- Para zerar as configurações, feche o jogo e apague a pasta "dados".
+
+Projeto de fã, sem fins comerciais. Pokémon pertence à Nintendo / Creatures /
+GAME FREAK. Por favor, não redistribua.

@@ -69,7 +69,7 @@ export function renderPortraits(size = 384) {
   return out;
 }
 
-// Ícones próprios: public/icones/<nome>.png (ou .svg) toma o lugar do retrato 3D.
+// Ícones próprios: public/icones/<nome>.webp (ou .png, .svg) toma o lugar do retrato 3D.
 // O recorte mostra o rosto: centro x, y e lado do quadro, em fração da imagem.
 const FACE = {
   aggron: [0.38, 0.25, 0.62], aurorus: [0.32, 0.27, 0.56], bulbasaur: [0.38, 0.46, 0.70], cacturne: [0.47, 0.27, 0.52],
@@ -93,7 +93,8 @@ export async function loadIcons() {
   const base = import.meta.env.BASE_URL, out = {};
   const load = (src) => new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
   await Promise.all(CHARACTER_ORDER.map(async (id) => {
-    const im = await load(`${base}icones/${id}.png`) || await load(`${base}icones/${id}.svg`);
+    let im = null;
+    for (const ext of ['webp', 'png', 'svg']) im ||= await load(`${base}icones/${id}.${ext}`);
     if (im) out[id] = FACE[id] ? cropFace(im, FACE[id]) : im.src;
   }));
   return out;

@@ -3,7 +3,9 @@ import { clamp } from './utils.js';
 import { BODY_TYPES, resolveBodyType } from './animVariants.js';
 import { playTrack, poseVictim, unshell } from './choreo.js';
 import { poseQuadruped } from './quadPoses.js';
+import { fallPose } from './poke-fall.js';
 import { restLife } from './idle-life.js';
+import { guardLife, winLife, helloLife } from './poke-life.js';
 import { runGait, settleGait, planSteps, AIRBORNE } from './gaits.js';
 import { buildSolver, solveBody } from './body-solver.js';
 import { runQuirk, setupQuirk } from './quirks.js';
@@ -124,7 +126,7 @@ export function buildBoneRig(visual, map, meshRoot, opts = {}) {
 
   const rig = {
     list, parts, missing, n, additive,
-    style: styleOf(opts.id), height: opts.height || 1.9,
+    id: opts.id, style: styleOf(opts.id), height: opts.height || 1.9,
     // arquétipo usado para escolher a coreografia (biped vs quadruped)
     body: bodyInfo.body, bodySource: bodyInfo.source,
     springCfg, springSet,
@@ -366,7 +368,8 @@ export function animateBones(rig, actor, dt = 1 / 60) {
   const P = rig.parts;
   const d = rig.deltas;
   d.fill(0);
-  rig.stagger = 0; rig.plantOk = false; rig.foursBlend = 0;
+  if (!actor.dead) rig.fallen = undefined;
+  rig.stagger = 0; rig.plantOk = false; rig.foursBlend = 0; rig.hopY = 0; rig.freeLeg?.fill(0);
   const add = (i, x = 0, y = 0, z = 0) => {
     if (i === undefined || i < 0) return;
     const k = i * 3;
@@ -539,7 +542,7 @@ export function animateBones(rig, actor, dt = 1 / 60) {
   rig.plantOk = grounded && !actor.dead && (!actor.cinematic || actor.cinematic.plant) && !rig.hover
     && !(action?.type === 'attack' && action.step === 2 && !attackOf(rig.style.attack, 2)?.w) && action?.kind !== 'spinAoe'
     && !(flies && (runningNow || walking));
-  rig.plantFree = !!(actor.dash || actor.victory);
+  rig.plantFree = !!actor.dash;
   runQuirk(rig, actor, dtc, add);
   const dashNow = actor.dash ? 1 : 0;
   rig.dashBlend += (dashNow - rig.dashBlend) * (1 - Math.exp(-(dashNow ? 26 : 13) * dtc));
@@ -572,6 +575,8 @@ export function animateBones(rig, actor, dt = 1 / 60) {
   // curva natural da cauda de quem tem uma cauda comprida e fina
   style.tail?.forEach((v, k) => { if (tails[k] >= 0) add(tails[k], v + 0.05 * sin(t * 1.5 - k * 0.8), 0.10 * sin(t * 1.15 - k * 0.7), 0); });
 
+  if (rig.solver?.tail > 0.001) tails.slice(0, 2).forEach((ti) => add(ti, rig.solver.tail * 0.5, 0, 0));
+
   // --------------------------- quadrúpedes: coreografia própria (quadPoses.js)
   // A base bípede (respiração/postura) não é aplicada: o arquétipo quadrupede
   // tem postura, locomoção (galope/passada lateral/recuo), guarda, golpes,
@@ -583,6 +588,13 @@ export function animateBones(rig, actor, dt = 1 / 60) {
     if (!rig.additive) settleGait(rig, out, dtc, runningNow || (walking && flies));
     applyAdditiveMask(rig, actor, action);
     if (actor.showcase) restLife(rig, actor, { add, addSpine, out }, true);
+    flushBones(rig, actor, dt);
+    return;
+  }
+
+  // entrada da luta: apresenta-se antes de assumir a guarda
+  if (actor.hello >= 0 && grounded && !actor.dead) {
+    add(jaw, helloLife(rig, actor.hello, { add, addSpine, out }));
     flushBones(rig, actor, dt);
     return;
   }
@@ -610,18 +622,8 @@ export function animateBones(rig, actor, dt = 1 / 60) {
 
   // --------------------------------------------------------------- nocaute
   if (actor.dead) {
-    addSpine(-0.08, 0, 0);
-    add(head, -0.15, 0, 0);
-    add(armL, 0.1, 0, 0.55);
-    add(armR, 0.1, 0, -0.55);
-    add(foreL, -0.15);
-    add(foreR, -0.15);
-    add(thighL, -0.25, 0, 0.12);
-    add(shinL, 0.35);
-    add(thighR, -0.1, 0, -0.12);
-    add(shinR, 0.2);
-    tails.forEach((ti, k) => add(ti, 0, 0.1 * sin(t * 3 - k * 0.6), 0));
-    jawTarget = 0.2;
+    // pose de derrota de cada um (poke-fall.js)
+    add(jaw, fallPose(rig, actor.deathTime || 0, { add, addSpine, out }));
     flushBones(rig, actor, dt);
     return;
   }
@@ -638,18 +640,9 @@ export function animateBones(rig, actor, dt = 1 / 60) {
   // ------------------------------------------------------ comemoração (K.O.)
   if (!actor.victory) rig.victoryT = 0;
   if (actor.victory && grounded) {
-    // ergue os braços, segura a pose e respira fundo
-    const vt = rig.victoryT = (rig.victoryT || 0) + dtc, rise = smooth(vt / 0.55), pump = 0.5 - 0.5 * cos(t * 2.6), wig = sin(t * 1.3);
-    addStance(0.4, 0.6, 0);
-    addSpine(-0.14 * rise - 0.04 * pump, 0.06 * wig, 0.03 * wig);
-    add(head, -0.20 * rise - 0.04 * pump, 0.08 * wig, 0);
-    add(armL, -1.75 * rise - 0.10 * pump, 0, 0.55 * rise);
-    add(armR, -1.75 * rise - 0.10 * pump, 0, -0.55 * rise);
-    add(foreL, -0.45 * rise - 0.18 * pump);
-    add(foreR, -0.45 * rise - 0.18 * pump);
-    tails.forEach((ti, k) => add(ti, 0.12 * rise, 0.16 * sin(t * 2.6 - k * 0.5), 0));
-    out.y -= 0.012 * pump;
-    jawTarget = 0.22 * rise + 0.08 * pump;
+    // cada um tem a sua (poke-life.js)
+    const vt = rig.victoryT = (rig.victoryT || 0) + dtc;
+    add(jaw, winLife(rig, vt, { add, addSpine, out }, false));
     flushBones(rig, actor, dt);
     return;
   }
@@ -1186,9 +1179,9 @@ export function animateBones(rig, actor, dt = 1 / 60) {
     addStance(st);
     if (st > 0.01) {
       // guarda viva: respira e passa o peso de uma perna para a outra, devagar
-      const beat = t * (1.0 + 0.2 * style.tempo), b = (0.5 - 0.5 * cos(beat)) * style.bounce, late = sin(beat - 0.6);
+      const beat = t * (1.0 + 0.2 * style.tempo), late = sin(beat - 0.6);
       const wsw = sin(t * (0.28 + 0.07 * style.tempo)) * style.sway;
-      out.y -= 0.010 * b * st;
+      guardLife(rig, t, st, { add, addSpine, out }, false);
       out.x += 0.016 * wsw * st;
       out.rz += (-0.012 * wsw + leanL) * st;
       out.rx += leanF * st;

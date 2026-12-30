@@ -1,5 +1,7 @@
 // Preferências do jogador: volumes e comandos, guardados no navegador.
 
+import { CAST, DEFAULT_TRAINERS } from './trainer-cast.js';
+
 const KEY = 'pokearena-config';
 
 // Ações remapeáveis. kbd: tecla principal e alternativa (botões do mouse são
@@ -35,8 +37,13 @@ export const normCode = (code) => (code === 'ShiftRight' ? 'ShiftLeft' : code);
 // teclas que o navegador ou o próprio jogo já usam
 export const canBind = (code) => !!code && !/^(Escape|Backspace|Control|Alt|Meta|OS|F\d|ContextMenu|PrintScreen)/.test(code);
 
+export const ROUNDS = [1, 3, 5]; // melhor de
+
 export const settings = {
   volume: { master: 100, music: 100, ambient: 100, hits: 100 },
+  rounds: 1,
+  trainers: { ...DEFAULT_TRAINERS }, // último treinador de cada lado
+  pads: {}, // por aparelho: { style, map }, só do que a pessoa mudou (pads.js)
   ...defaults(),
   rev: 0, // muda a cada remapeamento, para o HUD atualizar as legendas
 
@@ -45,6 +52,9 @@ export const settings = {
     try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* sem armazenamento */ }
     if (!saved || typeof saved !== 'object') return;
     for (const id of Object.keys(VOLUMES)) { const v = Number(saved.volume?.[id]); if (v >= 0 && v <= 100) this.volume[id] = v; }
+    if (ROUNDS.includes(saved.rounds)) this.rounds = saved.rounds;
+    for (const side of Object.keys(DEFAULT_TRAINERS)) if (Object.hasOwn(CAST, saved.trainers?.[side] ?? '')) this.trainers[side] = saved.trainers[side];
+    if (saved.pads && typeof saved.pads === 'object') this.pads = saved.pads;
     for (const id of Object.keys(ACTIONS)) {
       const k = saved.kbd?.[id], b = saved.pad?.[id];
       if (Array.isArray(k)) this.kbd[id] = [0, 1].map((i) => (typeof k[i] === 'string' && canBind(k[i]) ? k[i] : null));
@@ -53,7 +63,7 @@ export const settings = {
   },
 
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify({ volume: this.volume, kbd: this.kbd, pad: this.pad })); } catch { /* sem armazenamento */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ volume: this.volume, kbd: this.kbd, pad: this.pad, rounds: this.rounds, trainers: this.trainers, pads: this.pads })); } catch { /* sem armazenamento */ }
   },
 
   get(id, slot) { return slot === 'pad' ? this.pad[id] : this.kbd[id][slot]; },
@@ -69,6 +79,13 @@ export const settings = {
     this.save();
   },
 
+  // estilo ou mapa próprio de um controle; undefined volta ao automático
+  setPad(id, change) {
+    this.pads[id] = { ...this.pads[id], ...change };
+    this.rev++;
+    this.save();
+  },
+
   resetBinds() { Object.assign(this, defaults()); this.rev++; this.save(); },
 
   keyUsed(code) { return Object.values(this.kbd).some((k) => k.includes(code)); },
@@ -78,10 +95,6 @@ export const settings = {
 const KEY_NAMES = {
   Space: 'Espaço', ShiftLeft: 'Shift', Enter: 'Enter', NumpadEnter: 'Num Enter', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
   Mouse0: 'Clique', Mouse1: 'Roda', Mouse2: 'Clique dir.', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5',
-};
-const PAD_NAMES = {
-  xbox: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Start', 'L3', 'R3', '↑', '↓', '←', '→'],
-  ps: ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑', '↓', '←', '→'],
 };
 
 // nomes impressos no teclado da pessoa (o Ç do ABNT2, por exemplo), quando o navegador informa
@@ -94,20 +107,6 @@ export function keyLabel(code) {
   const printed = layout?.get(code);
   if (printed) return printed.toUpperCase();
   return code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
-}
-
-let padStyle = 'xbox';
-export function setPadStyle(id) {
-  const style = /054c|dualsense|dualshock|playstation|wireless controller/i.test(id) && !/xbox/i.test(id) ? 'ps' : 'xbox';
-  if (style !== padStyle) { padStyle = style; settings.rev++; }
-}
-export const padLabel = (b) => (b === null || b === undefined ? '' : PAD_NAMES[padStyle][b] || `B${b + 1}`);
-
-// legenda curta de uma ação para o HUD; o agarrão é atacar segurando a guarda
-export function actionLabel(id, device) {
-  if (id === 'grab') return `${actionLabel('guard', device)}+${actionLabel('basic', device)}`;
-  if (device === 'pad') return padLabel(settings.pad[id]);
-  return keyLabel(settings.kbd[id][0] || settings.kbd[id][1]);
 }
 
 settings.load();

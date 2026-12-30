@@ -9,6 +9,7 @@
 // Espaços: "corpo" é o espaço de rig.visual em repouso (pés em y = 0, frente +Z);
 // "raiz" é o corpo já com o deslocamento de rig.out aplicado.
 import * as THREE from 'three';
+import { measureContact, fendArms, layDown, restHeight, settle } from './body-contact.js';
 
 const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
@@ -55,10 +56,13 @@ function measure(rig, meshRoot) {
   for (const k of ['tails', 'ears', 'feelers', 'wings']) (parts[k] || []).forEach((b) => mark(b, 'loose'));
   for (const k of ['armL', 'armR']) mark(parts[k] ?? -1, 'arm');
   const ends = ['footL', 'footR', 'handL', 'handR'].map((k) => parts[k] ?? -1);
+  const tail = new Set(); for (const b of parts.tails || []) for (let i = 0; i < n; i++) if (inTree(i, b)) tail.add(i);
+  const trail = [];
   ends.forEach((e, k) => { if (e >= 0) for (let i = 0; i < n; i++) if (inTree(i, e)) foot[i] = k; });
   const boneAt = new Map(list.map((e, i) => [e.bone, i]));
   const sole = ends.map(() => ({ y: Infinity, z0: Infinity, z1: -Infinity }));
-  const tri = [], reach = [0, 0];
+  const cloud = [], faces = [];
+  const tri = [], reach = [0, 0], low = ends.map(() => []);
   const v = V();
   meshRoot.traverse((o) => {
     if (!o.isSkinnedMesh || o.userData?.isOutline) return;
@@ -70,12 +74,15 @@ function measure(rig, meshRoot) {
       own[i] = boneAt.get(o.skeleton.bones[best]) ?? -1;
       o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
       v.toArray(P, i * 3);
+      cloud.push([o, i, v.x, v.y, v.z, own[i]]);
       const f = own[i] >= 0 ? foot[own[i]] : -1;
       if (f >= 0) { const s = sole[f]; s.y = Math.min(s.y, v.y); }
+      if (tail.has(own[i]) && v.y < (rig.height || 1.9) * 0.35) trail.push([o, i, v.x, v.y, v.z]);
     }
     for (let i = 0; i < pos.count; i++) {
       const f = own[i] >= 0 ? foot[own[i]] : -1;
       if (f >= 0 && P[i * 3 + 1] < sole[f].y + 0.08) { sole[f].z0 = Math.min(sole[f].z0, P[i * 3 + 2]); sole[f].z1 = Math.max(sole[f].z1, P[i * 3 + 2]); }
+      if (f >= 0 && P[i * 3 + 1] < sole[f].y + 0.03) low[f].push([o, i, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]);
       // grossura do antebraço: distância média ao eixo
       if (own[i] >= 0 && (own[i] === parts.foreL)) {
         const e = list[parts.foreL].pos, h = parts.handL >= 0 ? list[parts.handL].pos : null;
@@ -85,9 +92,11 @@ function measure(rig, meshRoot) {
     const ix = o.geometry.index, count = ix ? ix.count : pos.count;
     for (let i = 0; i < count; i += 3) {
       const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2;
+      faces.push({ own: [own[a], own[b], own[c]], p: [a, b, c].map((q) => V().fromArray(P, q * 3)) });
       if ([a, b, c].every((q) => own[q] < 0 || kind[own[q]] === 'torso')) tri.push(P.slice(a * 3, a * 3 + 3), P.slice(b * 3, b * 3 + 3), P.slice(c * 3, c * 3 + 3));
     }
   });
+  const probes = low.map((all, f) => soleProbes(all, sole[f], list, boneAt));
   // mapa lateral do tronco: até onde ele chega em |x| para cada (y, z)
   let y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const p of tri) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
@@ -103,7 +112,41 @@ function measure(rig, meshRoot) {
       const k = gy * GRID + gz; side[k] = Math.max(side[k], Math.abs(a[0] * f + b[0] * fu + c[0] * fw));
     }
   }
-  return { sole, side: { v: side, y0, y1, z0, z1 }, thick: reach[1] ? reach[0] / reach[1] : 0.08 };
+  return { sole, probes, contact: measureContact(rig, cloud, faces, boneAt), trail: trail.length ? soleProbes(trail, { z0: 0, z1: 0 }, list, boneAt, 3, 24) : [], side: { v: side, y0, y1, z0, z1 }, thick: reach[1] ? reach[0] / reach[1] : 0.08 };
+}
+
+// Pontos da sola: poucos vértices espalhados, com os ossos que os movem. São eles que
+// dizem onde o pé está de verdade; a altura do osso sozinha erra quando a pata dobra.
+function soleProbes(all, sole, list, boneAt, grain = 9, most = 10) {
+  const picks = new Map(), mid = (sole.z0 + sole.z1) / 2;
+  for (const q of all.sort((a, b) => a[3] - b[3])) { const cell = `${Math.round(q[2] * grain)}:${Math.round((q[4] - mid) * grain)}`; if (!picks.has(cell) && picks.size < most) picks.set(cell, q); }
+  return [...picks.values()].map(([o, i]) => probeOf(o, i, list, boneAt));
+}
+// um vértice da malha preso aos ossos que o movem; probeAt diz onde ele está agora
+export function probeOf(o, i, list, boneAt) {
+  const a = o.geometry.attributes, parts = [];
+  for (let k = 0; k < 4; k++) {
+    const w = a.skinWeight.getComponent(i, k), b = a.skinIndex.getComponent(i, k), n = boneAt.get(o.skeleton.bones[b]);
+    if (w < 0.02 || n === undefined) continue;
+    const p = V().fromBufferAttribute(a.position, i).applyMatrix4(o.bindMatrix).applyMatrix4(o.skeleton.boneInverses[b]).applyMatrix4(list[n].bone.matrixWorld);
+    parts.push({ n, w, o: p.sub(list[n].pos).applyQuaternion(list[n].restQ.clone().invert()) });
+  }
+  const sum = parts.reduce((x, q) => x + q.w, 0) || 1;
+  for (const q of parts) q.w /= sum;
+  return parts;
+}
+export function probeAt(rig, parts, to) {
+  to.set(0, 0, 0);
+  for (const q of parts) to.addScaledVector(_v.copy(q.o).applyQuaternion(rig.curQ[q.n]).add(rig.list[q.n].now), q.w);
+  return to;
+}
+const _p = V(), _v = V();
+function lowest(rig, probes, m) {
+  let y = Infinity;
+  for (const parts of probes) {
+    y = Math.min(y, probeAt(rig, parts, _p).applyMatrix4(m).y);
+  }
+  return y;
 }
 
 export function buildSolver(rig, meshRoot, visual, opts, cached) {
@@ -128,7 +171,7 @@ export function buildSolver(rig, meshRoot, visual, opts, cached) {
     return {
       root: i[0], mid: i[1], end: i[2], sx, front, up, lo, la: up.length(), lb: lo.length(), pole,
       home: C.clone(), sole: data.sole[k].y, high: C.y - data.sole[k].y, toe: data.sole[k].z1 - C.z, heel: C.z - data.sole[k].z0,
-      tree: subtree(i[0]),
+      tree: subtree(i[0]), probes: data.probes[k], fix: 0, leg: k,
       // passo em curso: posição no mundo, origem, progresso (1 = apoiado)
       p: V(), from: V(), t: 1, lift: 0, pitch: 0, fresh: true, dur: 0.16, w: 0, air: 0,
     };
@@ -138,12 +181,12 @@ export function buildSolver(rig, meshRoot, visual, opts, cached) {
   const chest = parts.spine?.length ? parts.spine[parts.spine.length - 1] : parts.hips ?? -1;
   const arms = opts.quad || opts.wings ? [] : FRONT.map(([a, b, c, sx]) => ({ root: parts[a] ?? -1, mid: parts[b] ?? -1, end: parts[c] ?? -1, sx, push: 0, tuck: 0 }))
     .filter((q) => q.root >= 0 && q.mid >= 0 && q.end >= 0).map((q) => ({ ...q, tree: subtree(q.root), rest: subtree(q.mid) }));
-  rig.solver = { data, legs, arms, chest, visual, opts, w: 0, sink: 0, fours: 0, size: opts.height || 1.9, tmp: list.map(() => Q()) };
+  rig.solver = { data, legs, arms, chest, visual, opts, trees: list.map((_, i) => subtree(i)), w: 0, sink: 0, fours: 0, size: opts.height || 1.9, tmp: list.map(() => Q()) };
   return data;
 }
 
 // ------------------------------------------------------------------ apoio
-function refresh(rig, tree, from) {
+export function refresh(rig, tree, from) {
   const { list, curQ } = rig;
   for (const i of tree) {
     if (i <= from) continue;
@@ -152,7 +195,7 @@ function refresh(rig, tree, from) {
     e.now.copy(e.off).applyQuaternion(curQ[e.parentIdx]).add(list[e.parentIdx].now);
   }
 }
-function setWorld(rig, i, world, w) {
+export function setWorld(rig, i, world, w) {
   const { list, curQ } = rig, e = list[i];
   if (w < 1) curQ[i].slerp(world, w); else curQ[i].copy(world);
   const qp = e.parentIdx >= 0 ? curQ[e.parentIdx] : e.parentRestQ;
@@ -222,6 +265,21 @@ export function solveBody(rig, actor, dt) {
     if (e.off) e.now.copy(e.off).applyQuaternion(curQ[e.parentIdx]).add(list[e.parentIdx].now);
   }
   solveArms(rig, dt);
+  fendArms(rig, S, dt);
+
+  // nocauteado: nada de pés presos; o tronco apoia no chão e o resto fica mole
+  if (actor.dead && rig.fallen !== undefined) {
+    _outQ.setFromEuler(_e.set(out.rx, out.ry, out.rz));
+    S.w = S.sink = 0; for (const L of S.legs) L.fresh = true;
+    // acomoda por cerca de um segundo e para: corpo no chão não fica se mexendo
+    const calm = dt * clamp((1.5 - (actor.deathTime || 0)) / 0.5, 0, 1);
+    settle(rig, S, out, _outQ, _e, rig.fallen, calm);
+    out.y = restHeight(rig, S, _outQ, rig.fallen);
+    layDown(rig, S, out, _outQ, rig.fallen, calm);
+    fendArms(rig, S, calm, 'lain');
+    return;
+  }
+  if (S.limp) { S.limp = S.lean = null; for (const A of S.arms) A.lain = null; }
 
   // ---------------------------------------------------------------- pernas
   const step = rig.step, moving = step?.w || 0;
@@ -241,7 +299,7 @@ export function solveBody(rig, actor, dt) {
   const most = S.legs.length > 2 ? 2 : 1;
 
   for (let n = 0; n < S.legs.length; n++) {
-    const L = S.legs[n], base = L.front && !S.opts.quad ? S.w * S.fours : S.w;
+    const L = S.legs[n], loose = rig.freeLeg?.[L.leg] || 0, base = (L.front && !S.opts.quad ? S.w * S.fours : S.w) * (1 - loose);
     if (base < 0.004) { L.fresh = true; continue; }
     // onde a pose quer o pé
     _d.copy(list[L.end].now).applyMatrix4(_m);
@@ -283,16 +341,24 @@ export function solveBody(rig, actor, dt) {
       pitch += (arc.pitch * step.dz * (L.front ? 0.8 : 1) - pitch) * moving;
       if (moving >= 0.6) L.p.set(rx + k * (ax * cy + az * sy), 0, rz + k * (az * cy - ax * sy));
     }
+    lift += (rig.hopY || 0) * size;
     const f = 1 - Math.exp(-40 * dt);
     L.lift += (lift - L.lift) * f; L.pitch += (pitch - L.pitch) * f;
     // girar a sola em torno da ponta (impulso) ou do calcanhar (chegada)
     const s = Math.sin(L.pitch), rise = L.pitch > 0 ? L.toe * s : -L.heel * s;
-    const y = L.high + L.lift + Math.max(0, rise);
+    const y = L.high + L.lift + Math.max(0, rise) + L.fix;
     _c.set(ax, y, az).applyMatrix4(_mi);
     _r.setFromAxisAngle(X, L.pitch).premultiply(_yaw).premultiply(_outI);
     _s.copy(_r);
     const over = solveLeg(rig, L, _c, S.tmp[L.end].copy(_s), base);
+    // a sola medida tem de ficar na altura pedida: nem dentro do chão, nem acima dele
+    if (base > 0.5 && L.probes.length) L.fix = clamp(L.fix + (L.lift - lowest(rig, L.probes, _m)) * (1 - Math.exp(-24 * dt)), -0.14 * size, 0.14 * size);
     if (L.lift < 0.03 * size && moving < 0.5) deficit = Math.max(deficit, over);
+  }
+  // a cauda arrasta por cima do chão, nunca por dentro: sobe devagar o quanto faltar
+  if (S.data.trail.length) {
+    const y = lowest(rig, S.data.trail, _m) / size;
+    S.tail = clamp((S.tail || 0) + (y < 0.004 ? (0.01 - y) * 14 : y > 0.03 ? -0.12 : 0) * dt, 0, 0.6);
   }
   // perna curta demais para alcançar o chão: o corpo desce um pouco
   const want = clamp(deficit, 0, 0.10 * size);

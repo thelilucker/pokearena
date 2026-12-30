@@ -1,29 +1,19 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ColladaLoader } from 'three/examples/jsm/loaders/ColladaLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env.BASE_URL || '/'; // o site pode estar numa subpasta (GitHub Pages)
 
 const cache = new Map();
 const loader = new ColladaLoader();
+const gltf = new GLTFLoader();
 
-// O ColladaLoader nomeia os ossos pelo `sid` do DAE (joint0, joint1...).
-// Estes mapas ligam cada osso lógico ao joint exato de cada treinador.
-const RIG_JOINTS = {
-  player: {
-    hips: 'joint84', spine: 'joint5', neck: 'joint6', head: 'joint7',
-    armL: 'joint26', foreL: 'joint27', handL: 'joint28',
-    armR: 'joint49', foreR: 'joint50', handR: 'joint51',
-    thighL: 'joint85', shinL: 'joint86', footL: 'joint87',
-    thighR: 'joint89', shinR: 'joint90', footR: 'joint91',
-  },
-  rival: {
-    hips: 'joint7', spine: 'joint18', neck: 'joint50', head: 'joint51',
-    armL: 'joint28', foreL: 'joint30', handL: 'joint32',
-    armR: 'joint71', foreR: 'joint73', handR: 'joint75',
-    thighL: 'joint8', shinL: 'joint9', footL: 'joint10',
-    thighR: 'joint12', shinR: 'joint13', footR: 'joint14',
-  },
+// Todos os treinadores têm o mesmo esqueleto: osso lógico -> nome no arquivo.
+const BONES = {
+  hips: 'Hips', spine: 'Spine3', neck: 'Neck', head: 'Head',
+  armL: 'LArm', foreL: 'LForeArm', handL: 'LHand', armR: 'RArm', foreR: 'RForeArm', handR: 'RHand',
+  thighL: 'LThigh', shinL: 'LLeg', footL: 'LFoot', thighR: 'RThigh', shinR: 'RLeg', footR: 'RFoot',
 };
 
 // Cadeias usadas para apontar ossos: pai -> filho (a direção é pai→filho).
@@ -45,32 +35,20 @@ function sinkBehindFace(material) {
   material.customProgramCacheKey = () => 'trainer-iris';
 }
 
-export async function loadTrainerModel(side) {
-  if (cache.has(side)) return cache.get(side);
-  const url = side === 'player'
-    ? BASE + 'models/trainers/red/tr0022_00_red.dae'
-    : BASE + 'models/trainers/chase/tr0001_00_hero.dae';
-  const promise = new Promise((resolve, reject) => loader.load(url, (data) => resolve(data.scene), undefined, reject));
-  cache.set(side, promise);
-  const root = await promise;
-  root.traverse((o) => {
-    if (o.isMesh || o.isSkinnedMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
+export function loadTrainerModel(id) {
+  if (!cache.has(id)) cache.set(id, gltf.loadAsync(`${BASE}models/trainers/${id}.glb`).then(({ scene }) => {
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
-    }
-  });
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    for (const m of [o.material].flat()) {
-      m.transparent = false; // o DAE marca tudo como translúcido, mas nada é
+      const m = o.material = new THREE.MeshPhongMaterial({ name: o.material.name, map: o.material.map, specular: 0 });
       // o branco dos olhos é um furo na textura do rosto, por onde aparece a íris
       if (/eye$/i.test(m.name)) m.alphaTest = 0.5;
       if (m.name === 'pupil') sinkBehindFace(m);
-    }
-  });
-  root.userData.kind = 'dae-trainer';
-  return root;
+    });
+    return scene;
+  }));
+  return cache.get(id);
 }
 
 // Pose fechada da Pokébola: o DAE "Open" traz a bola aberta (as duas metades
@@ -142,7 +120,9 @@ export function aimBone(wrapper, bone, targetDir) {
   bone.updateWorldMatrix(true, false);
 }
 
-export function normalizeTrainerScene(root, targetHeight = 2.6, side = 'player') {
+const worldAt = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+
+export function normalizeTrainerScene(root, targetHeight = 2.6, cane = false) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = box.getSize(new THREE.Vector3());
@@ -154,10 +134,8 @@ export function normalizeTrainerScene(root, targetHeight = 2.6, side = 'player')
   wrapper.add(root);
   wrapper.updateMatrixWorld(true);
 
-  // Monta o rig lógico usando os joints exatos do DAE.
-  const map = RIG_JOINTS[side] || RIG_JOINTS.player;
   const rig = {};
-  for (const [key, jointName] of Object.entries(map)) rig[key] = root.getObjectByName(jointName) || null;
+  for (const [key, name] of Object.entries(BONES)) rig[key] = root.getObjectByName(name) || null;
 
   // Guarda rotação de repouso e a direção de cada osso até seu filho (no espaço do osso).
   for (const bone of Object.values(rig)) {
@@ -171,6 +149,19 @@ export function normalizeTrainerScene(root, targetHeight = 2.6, side = 'player')
     const dirLocal = posLocal(child).sub(posLocal(bone)).normalize();
     const restWorldQ = bone.getWorldQuaternion(new THREE.Quaternion());
     bone.userData.restDirBone = dirLocal.applyQuaternion(restWorldQ.invert()).normalize();
+  }
+
+  // A bengala vem na mão da bola: passa para a outra, e a maleta sai de cena.
+  if (cane) {
+    const stick = root.getObjectByName('RParts'), right = worldAt(rig.handR), left = worldAt(rig.handL), at = worldAt(stick);
+    root.traverse((o) => { if (o.isMesh && o.material.name === 'objB') o.visible = false; });
+    const q = stick.getWorldQuaternion(new THREE.Quaternion());
+    at.sub(right); at.x *= -1; at.add(left);
+    rig.handL.add(stick);
+    stick.position.copy(rig.handL.worldToLocal(at));
+    stick.quaternion.copy(rig.handL.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
+    stick.userData.stand = wrapper.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
+    wrapper.userData.cane = stick;
   }
 
   wrapper.userData.trainerRig = rig;

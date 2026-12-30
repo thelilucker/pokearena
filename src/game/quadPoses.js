@@ -1,6 +1,8 @@
 import { runGait, planSteps, AIRBORNE } from './gaits.js';
 import { attackOf, castOf, castWeights, legRoom, poseAttack } from './attacks.js';
 import { clamp } from './utils.js';
+import { fallPose } from './poke-fall.js';
+import { guardLife, winLife, helloLife } from './poke-life.js';
 import { playTrack, poseVictim } from './choreo.js';
 
 // ---------------------------------------------------------------------------
@@ -71,35 +73,19 @@ export function poseQuadruped(rig, actor, env) {
   // ---------------------------------------------------------------- nocaute
   if (!actor.victory) rig.victoryT = 0;
   if (actor.dead) {
-    addSpine(-0.1, 0.04, 0.05);
-    add(head, -0.2, 0.08, 0.08);
-    add(armL, 0.22, 0, 0.5);
-    add(foreL, 0.55);
-    add(armR, -0.12, 0, -0.55);
-    add(foreR, 0.35);
-    add(thighL, 0.42, 0, 0.42);
-    add(shinL, 0.65);
-    add(thighR, 0.22, 0, -0.42);
-    add(shinR, 0.85);
-    add(footL, -0.1);
-    add(footR, -0.1);
-    tails.forEach((ti, k) => add(ti, 0.05, 0.1 * sin(t * 3 - k * 0.6), 0));
-    ears.forEach((ei) => add(ei, -0.18, 0, 0.05));
-    jawT = 0.24;
+    // pose de derrota de cada um (poke-fall.js)
+    jawT = fallPose(rig, actor.deathTime || 0, env);
   } else if (actor.cinematic) {
     // --------------------------------------------------- cutscene de agarrão
     const c = actor.cinematic;
     jawT = c.role === 'attacker' ? playTrack(rig, c.track, c.time, { add, addSpine, out }) : poseVictim(rig, c, { add, addSpine, out });
   } else if (actor.victory && grounded) {
     // ------------------------------------------------ comemoração (K.O.)
-    // peito erguido, cabeça alta e um rugido sustentado
-    const vt = rig.victoryT = (rig.victoryT || 0) + env.dtc, rise = smooth(vt / 0.6), pump = 0.5 - 0.5 * cos(t * 2.2), wig = sin(t * 1.1);
-    stance(0.3);
-    addSpine(-0.12 * rise - 0.03 * pump, 0.05 * wig, 0);
-    add(head, -0.24 * rise - 0.05 * pump, 0.10 * wig, 0);
-    tails.forEach((ti, k) => add(ti, 0.08 * rise, 0.16 * sin(t * 2.2 - k * 0.45), 0));
-    out.rx -= 0.05 * rise;
-    jawT = 0.24 * rise + 0.08 * pump;
+    // cada um tem a sua (poke-life.js)
+    const vt = rig.victoryT = (rig.victoryT || 0) + env.dtc;
+    jawT = winLife(rig, vt, env, true);
+  } else if (actor.hello >= 0 && grounded) {
+    jawT = helloLife(rig, actor.hello, env);
   } else if (actor.guardBreakTimer > 0) {
     // --------------------------------------------------- guarda quebrada
     const k = clamp(actor.guardBreakTimer / 1.2, 0, 1);
@@ -542,7 +528,7 @@ export function poseQuadruped(rig, actor, env) {
     feelers.forEach((fi, k) => add(fi, 0.015 * sin(t * 1.0 - k * 0.3), 0.03 * sin(t * 0.8 - k * 0.3), 0));
     if (st > 0.01) {
       const beat = t * (1.0 + 0.2 * rig.style.tempo), wsw = sin(t * (0.28 + 0.07 * rig.style.tempo)) * rig.style.sway;
-      out.y -= 0.008 * (0.5 - 0.5 * cos(beat)) * rig.style.bounce * st;
+      guardLife(rig, t, st, env, true);
       out.x += 0.014 * wsw * st;
       out.rz += (-0.008 * wsw + leanL) * st;
       out.rx += leanF * st;

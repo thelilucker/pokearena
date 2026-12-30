@@ -339,10 +339,8 @@ export const cinematicMethods = {
     this.ui.hideCutscene();
     if (c.ko) {
       this.knockout(v, a);
-      // já estava caído: não tomba outra vez
+      // já estava caído: não tomba outra vez, só se acomoda (poke-fall.js)
       v.deathTime = 0.6;
-      const now = v.rig.bones?.outNow;
-      if (now) { now.rx += 1.22; now.y -= 0.24; }
     } else {
       this.effects.ring(v.pos, { color: '#ffffff', startRadius: 0.4, endRadius: 2.2, life: 0.3, thickness: 0.1, opacity: 0.5 });
     }

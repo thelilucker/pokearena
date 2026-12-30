@@ -1,6 +1,7 @@
 // Estádio: coliseu com torcida. Desenho próprio, gerado por código. Também reúne
 // efeitos e superfícies usados por outras arenas (fogos, chamas, faixas).
 import * as THREE from 'three';
+import { TRAINERS } from './trainers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { addLights, addStars, glowSprite } from './world-kit.js';
 import { G, TAU, WIND, battleFloor, cloudSky, finish, limbGeometry, mix, motes, polar, scene, seeded } from './arena-kit.js';
@@ -126,7 +127,8 @@ export function buildEstadio(renderer) {
     ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = '400 118px Bungee, Impact, sans-serif'; ctx.fillText(title, 512, 270, 950); ctx.font = '700 54px "Outfit Variable", sans-serif'; ctx.fillStyle = '#ffe08a'; ctx.fillText(sub, 512, 375, 900);
     ctx.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < 512; y += 6) ctx.fillRect(0, y, 1024, 2); tex.needsUpdate = true;
   };
-  show('GRANDE FINAL', 'Red  ×  Chase', '#6a3f9c');
+  const showFinal = () => show('GRANDE FINAL', `${TRAINERS.player.name}  ×  ${TRAINERS.rival.name}`, '#6a3f9c');
+  showFinal();
   const smat = new THREE.MeshBasicMaterial({ map: tex, fog: false }), screen = (w, x, y, z, ry, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), smat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); };
   for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2; screen(9.2, Math.sin(a) * 4.88, CY + 0.6, Math.cos(a) * 4.88, a); }
   for (const e of [1, -1]) { b.add(G.box, '#262e5c', { p: [0, 30.4, e * 66], s: [24.6, 12.8, 1.2], sharp: true }); for (const d of [-1, 1]) { b.add(G.box, e > 0 ? TEAL : RED, { p: [d * 12.5, 30.4, e * 65.3], s: [0.3, 12.8, 0.3], glow: true }).add(limbGeometry([[d * 9, 36.6, e * 66], [d * 9, 38, e * 67]], [0.25, 0.25], { sides: 7, segs: 2 }), '#cbd4f8'); } screen(23.4, 0, 30.4, e * 65.3, e > 0 ? Math.PI : 0); }
@@ -146,8 +148,9 @@ export function buildEstadio(renderer) {
   b.build(group);
 
   // faixas de LED: texto corrido na mureta e desenho animado no anel superior
-  const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 64; const lx = lc.getContext('2d'); lx.fillStyle = '#0d1236'; lx.fillRect(0, 0, 2048, 64); lx.font = '400 44px Bungee, Impact, sans-serif'; lx.textBaseline = 'middle'; [['GRANDE FINAL', '#ffd98a'], ['RED', TEAL], ['LUTE COM O CORAÇÃO', '#f4f1ff'], ['CHASE', RED]].reduce((x, [t, c]) => { lx.fillStyle = c; lx.fillText(t, x, 35); const w = lx.measureText(t).width; lx.fillStyle = '#8f8cff'; lx.save(); lx.translate(x + w + 52, 32); lx.rotate(Math.PI / 4); lx.fillRect(-9, -9, 18, 18); lx.restore(); return x + w + 104; }, 40);
-  const led = new THREE.CanvasTexture(lc); led.colorSpace = THREE.SRGBColorSpace; led.wrapS = THREE.RepeatWrapping; led.repeat.x = 3; const ledMat = new THREE.MeshBasicMaterial({ map: led });
+  const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 64; const lx = lc.getContext('2d');
+  const drawLed = () => { lx.fillStyle = '#0d1236'; lx.fillRect(0, 0, 2048, 64); lx.font = '400 44px Bungee, Impact, sans-serif'; lx.textBaseline = 'middle'; [['GRANDE FINAL', '#ffd98a'], [TRAINERS.player.name.toUpperCase(), TEAL], ['LUTE COM O CORAÇÃO', '#f4f1ff'], [TRAINERS.rival.name.toUpperCase(), RED]].reduce((x, [t, c]) => { lx.fillStyle = c; lx.fillText(t, x, 35); const w = lx.measureText(t).width; lx.fillStyle = '#8f8cff'; lx.save(); lx.translate(x + w + 52, 32); lx.rotate(Math.PI / 4); lx.fillRect(-9, -9, 18, 18); lx.restore(); return x + w + 104; }, 40); if (led) led.needsUpdate = true; };
+  let led = null; drawLed(); led = new THREE.CanvasTexture(lc); led.colorSpace = THREE.SRGBColorSpace; led.wrapS = THREE.RepeatWrapping; led.repeat.x = 3; const ledMat = new THREE.MeshBasicMaterial({ map: led });
   for (const [a0, a1] of arcs(40.4)) { const M = 90, g = band(40.4, 0.35, 40.4, 2.3, a0, a1, M), uv = []; for (let i = 0; i < 2; i++) for (let j = 0; j <= M; j++) uv.push(j / M, i); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); group.add(new THREE.Mesh(g, ledMat)); }
   const uL = { uPh: { value: 0 }, uHype: { value: 0.1 } }, ribbon = new THREE.Mesh(band(56.55, 15.35, 56.55, 16.85, 0, TAU, 160), new THREE.ShaderMaterial({ uniforms: uL, vertexShader: 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 vP; uniform float uPh,uHype; void main(){ float a=atan(vP.z,vP.x)*24., y=(vP.y-15.35)/1.5; float c=fract(a*.5+abs(y-.5)*1.4-uPh); vec3 k=vP.z>0.?vec3(.12,.72,.64):vec3(.84,.16,.22); float on=smoothstep(.42,.5,c)*smoothstep(1.,.92,c); vec2 d=fract(vec2(a*9.,y*9.))-.5; float px=smoothstep(.55,.25,length(d)); vec3 o=mix(vec3(.03,.04,.13),k*(.85+uHype*.35),on)*(.55+.6*px); gl_FragColor=vec4(o,1.);
     #include <colorspace_fragment>
@@ -206,13 +209,14 @@ export function buildEstadio(renderer) {
   return finish(s, { fog: 0x2f3878, density: 0.0021, exposure: 1.04, barrier: 0x9fd0ff, stone: '#6d78b4' }, {
     crowd: true,
     react(kind, i) {
+      if (kind === 'names') { showFinal(); drawLed(); return; }
       want = Math.max(want, { basic: 0.08, move: 0.14, heavy: 0.24, special: 0.45, ko: 1 }[kind] || 0.1); idle = 0;
-      if (kind === 'ko') { party = 9; show('K.O.!', `Vitória de ${i?.trainer || ''}`, i?.color || '#6a3f9c'); } else if (i?.label) show(i.label.toUpperCase(), i.trainer || '', i.color || '#6a3f9c'); else if (kind === 'start') show('GRANDE FINAL', 'Red  ×  Chase', '#6a3f9c');
+      if (kind === 'ko') { party = 9; show('K.O.!', `Vitória de ${i?.trainer || ''}`, i?.color || '#6a3f9c'); } else if (i?.label) show(i.label.toUpperCase(), i.trainer || '', i.color || '#6a3f9c'); else if (kind === 'start') { showFinal(); drawLed(); }
     },
   });
 }
 
-// brasões das torcidas: onda dupla (Red) e estrela em brasa (Chase)
+// brasões das torcidas: onda dupla (P1) e estrela em brasa (P2)
 function crest(b, x, y, z, ry, tide, k) {
   b.at(x, y, z, ry); const put = (g, c, p, sz, r = [0, 0, 0], o = {}) => b.add(g, c, { p: p.map((v) => v * k), s: sz.map((v) => v * k), r, shade: 0, ...o });
   put(G.cyl, '#f0c95a', [0, 0, 0.05], [1.28, 0.1, 1.28], [Math.PI / 2, 0, 0]); put(G.cyl, tide ? '#1b6f72' : '#8a2438', [0, 0, 0.1], [1.14, 0.1, 1.14], [Math.PI / 2, 0, 0]);

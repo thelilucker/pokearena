@@ -393,13 +393,19 @@ export function battleFloor(group, renderer, rng, { base, paint, line = 'rgba(25
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const geo = new THREE.CircleGeometry(FLOOR_RADIUS, 96), q = geo.attributes.position, tp = [], tn = [];
+  // plano na altura zero, onde os pés pisam; só a borda sobe um pouco, para não se
+  // misturar com a rua ou a neve que passam por baixo dela
+  const geo = new THREE.RingGeometry(0, FLOOR_RADIUS, 96, 2), q = geo.attributes.position, uv = geo.attributes.uv, tp = [], tn = [], flat = FLOOR_RADIUS - 2;
+  for (let i = 0; i < q.count; i++) {
+    const r = Math.hypot(q.getX(i), q.getY(i)), k = r > 0.1 && r < FLOOR_RADIUS * 0.9 ? flat / r : 1;
+    q.setXYZ(i, q.getX(i) * k, q.getY(i) * k, r > FLOOR_RADIUS * 0.9 ? 0.012 : 0);
+    uv.setXY(i, (q.getX(i) / FLOOR_RADIUS + 1) / 2, (q.getY(i) / FLOOR_RADIUS + 1) / 2);
+  }
   for (let i = 0; i < q.count; i++) { tp.push(q.getX(i), 0, -q.getY(i)); tn.push(0, 1, 0); }
   geo.setAttribute('tpos', new THREE.Float32BufferAttribute(tp, 3));
   geo.setAttribute('tnor', new THREE.Float32BufferAttribute(tn, 3));
   const floor = new THREE.Mesh(geo, paintMaterial(tex, { map, rim: 0 }));
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = 0.012;
   floor.receiveShadow = true;
   group.add(floor);
   return floor;

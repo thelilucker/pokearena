@@ -41,6 +41,7 @@ export const trainerMethods = {
       this.world.trainers.react(this.sideOf(source), 'cheer');
       this.world.trainers.react(this.sideOf(target), 'hurt');
     }
+    this.world.trainers.setLow(this.sideOf(target), target.hp > 0 && target.hp < target.maxHp * 0.3);
     this.arenaReact(heavy ? 'heavy' : 'basic', target);
   },
 

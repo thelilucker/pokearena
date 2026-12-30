@@ -48,6 +48,13 @@ const GESTURES = {
     k.out.y -= 0.02 * wind;
   } },
 };
+// Postura de descanso de quem, na pose do modelo, atravessa o chão: asas do Noctowl,
+// garras do Heracross e ponta da cauda do Aggron. arms = [frente, abre, antebraço]
+const CLEAR = {
+  noctowl: { arms: [0.12, 0.54, 0] },
+  heracross: { arms: [-0.12, 0.10, -0.25] },
+  aggron: { tail: 0.09 },
+};
 const CYCLE = ['look', 'tilt', 'proud', 'look'];
 
 export function restLife(rig, actor, { add, addSpine, out }, quad) {
@@ -67,6 +74,10 @@ export function restLife(rig, actor, { add, addSpine, out }, quad) {
     jaw: (x) => add(get('jaw'), x),
     wings: (z) => (P.wings || []).forEach((b, i) => add(b, 0, 0, (i % 2 ? -z : z) * (i > 1 ? 0.6 : 1))),
   };
+
+  const clear = CLEAR[rig.id];
+  if (clear?.arms) k.arms(...clear.arms);
+  if (clear?.tail) k.tails(() => [clear.tail, 0, 0]);
 
   // respiração: peito primeiro, ombros e cabeça logo atrás
   const br = sin(t * 1.5), late = sin(t * 1.5 - 0.6), w = sin(t * 0.45);

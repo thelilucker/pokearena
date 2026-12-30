@@ -29,20 +29,32 @@ A **engrenagem** do menu e da pausa abre as configurações: volumes (geral, mú
 | `Enter` | Confirmar o item destacado; sem cursor, começa a luta |
 | Clique / `Espaço` / `Enter` | Pular a entrada da luta |
 
-### Controle (layout Xbox)
+### Controle (nomes do Xbox)
 
-Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start** no menu transforma esse controle em **P2 local** (Start ou `B` de novo sai). Com um só controle, o P1 fica no teclado e mouse; com dois, cada um usa o seu. Na entrada da luta, `A` ou `B` pula a cutscene de abertura.
+Um controle ligado joga como **P1 contra o bot**, junto com o teclado. **Start** no menu transforma esse controle em **P2 local** (Start ou `B` de novo sai). Com um só controle, o P1 fica no teclado e mouse; com dois, cada um usa o seu, e o **Start** do P1 começa a luta. Se um controle desligar, a luta pausa; ao religar, basta apertar um botão. Na entrada da luta, `A` ou `B` pula a cutscene de abertura.
+
+O jogo reconhece **Xbox, PlayStation, Switch e genérico**, e cada jogador vê as legendas do seu. No Switch, confirmar é o `A` (à direita) e voltar é o `B`. Em Configurações > Controles dá para trocar as legendas de cada controle e, se os botões saírem trocados, usar **Mapear**: o jogo pede um botão por vez e guarda onde cada um chega. A escolha de comandos vale para todos os controles.
 
 | Botão | Menu | Luta |
 | --- | --- | --- |
 | Alavanca esquerda / direcional | Mover o cursor | Mover (alavanca) |
 | Alavanca direita | | Câmera (só contra o bot) |
 | `A` / `B` | Confirmar / voltar | Pulo / esquiva |
-| `X` / `Y` | — / lutador aleatório | Combo / habilidade 4 |
+| `X` / `Y` | Quantidade de rounds / lutador aleatório | Combo / habilidade 4 |
 | `LB` `RB` | Escolher para P1 / P2 | Habilidades 1 e 2 |
 | `RT` / `LT` | Dificuldade acima / abaixo | Habilidade 3 / guarda (`LT + X` agarra) |
-| `Start` | Entrar ou sair como P2 | Pausar |
+| `Start` | Entrar ou sair como P2 (P1, com o P2 na mesa: lutar) | Pausar |
 | `R3` | | Travar a câmera |
+
+### Online
+
+O globo, no alto do menu, abre a sala: **Criar sala** mostra um código de quatro letras e **Copiar convite** copia o endereço que já entra nela; do outro lado, digite o código (no controle, cima e baixo trocam a letra). Quem cria é o P1 e escolhe arena e rounds; quem entra é o P2. Cada um escolhe o próprio Pokémon e treinador, e a luta começa quando os dois apertam **PRONTO**. A revanche também espera os dois.
+
+Os dois PCs precisam da **mesma versão do jogo**. O `Esc` abre o menu, mas a luta não para. O número em ms é a ida e volta entre os dois: até uns 80 é confortável.
+
+### Rounds e sequência
+
+No alto do menu se escolhe **melhor de 1, 3 ou 5**. As marcas ao lado do relógio mostram os rounds vencidos; as estatísticas e o tempo do resultado somam a partida toda. Quem vence duas ou mais partidas seguidas ganha uma **chama com o número**, no menu e no resultado. Contra o bot há uma sequência por dificuldade, com recorde, guardada no navegador (Treino não conta, e sair no meio não quebra a sequência); entre dois jogadores ela vale até o P2 sair.
 
 **Dicas de combate**
 
@@ -124,9 +136,18 @@ Cada arena tem 12 objetos espelhados pelo centro: quebráveis, explosivos (com b
 
 ### Treinadores e entrada da luta
 
-Red (P1) e Chase (P2) usam modelos 3D reais, com 3,60 unidades de altura, apoiados no chão a ±27,4 do centro, sem pedestais, em todas as arenas. Eles dão uma ordem a cada habilidade, comemoram, sofrem com golpes fortes e reagem à vitória ou à derrota. Aparência e poses ficam em `trainers.js` e `trainer-models.js`; gatilhos, em `battle-trainers.js`.
+São 13 treinadores: Red, Blue, Chase, Elaine, Brock, Misty, Erika, Joy, Jenny, Cavalheiro, Campista, Rocket e Lance. Cada lado escolhe o seu no menu: clique na foto ou no nome do treinador, embaixo dos dados do Pokémon, ou use `View`/`Select` no controle. A lista fecha sozinha depois da escolha (com dois jogadores, quando os dois escolherem); `Esc`, `B` ou o mesmo botão também fecham. A escolha fica salva. Padrão: Red e Chase.
 
-Antes da luta começa a **entrada**: Red manda Pikachu em uma Pokébola e Chase manda o rival em uma Great Ball, com planos de câmera, voo, estouro e a aparição dos dois lutadores. A cutscene dura cerca de 4,5 s e pode ser pulada com clique, `Espaço`, `Enter` ou `A`/`B` do controle; depois vem a contagem 3, 2, 1, LUTE!. O código fica em `battle-intro.js`; as Pokébolas, em `public/models/pokeballs/` e `trainer-models.js`.
+Eles ficam no chão a ±27,4 do centro, em todas as arenas. Dão uma ordem a cada habilidade, comemoram, sofrem com golpes fortes, ficam tensos com o Pokémon abaixo de 30% da vida e reagem à vitória ou à derrota.
+
+- `trainer-cast.js`: quem é cada um, altura e quais movimentos usa em cada situação.
+- `trainer-clips.js`: os movimentos, em poses-chave. `touchR`/`touchL` levam a mão a um ponto do corpo e se ajustam a cada modelo.
+- `trainer-face.js`: expressões (`FACES`) e em que instante de cada movimento elas entram (`CUES`). O rosto de quem espera é o `mood` da ficha.
+- `battle-trainers.js`: quando cada reação acontece.
+
+Para adicionar um: coloque `<id>.glb` em `public/models/trainers/` (com os mesmos nomes de ossos), o rosto em `public/icones/treinadores/<id>.webp` e a ficha em `CAST`.
+
+Antes da luta começa a **entrada**: o treinador do P1 manda o Pokémon dele em uma Pokébola e o do P2, em uma Great Ball, com planos de câmera, voo, estouro e a aparição dos dois lutadores. A cutscene dura cerca de 4,5 s e pode ser pulada com clique, `Espaço`, `Enter` ou `A`/`B` do controle; depois vem a contagem 3, 2, 1, LUTE!. O código fica em `battle-intro.js`; as Pokébolas, em `public/models/pokeballs/` e `trainer-models.js`.
 
 ### Carregamento
 
@@ -162,7 +183,8 @@ Cada envio para a `main` monta o jogo e atualiza o site no GitHub Pages (`.githu
 ```
 public/
   models/*.glb        modelos 3D dos 23 lutadores (Pokémon 3D API)
-  models/trainers/    modelos 3D reais de Red e Chase (Let's Go)
+  models/trainers/    modelos 3D dos 13 treinadores (Let's Go)
+  icones/treinadores/ rostos dos treinadores no menu
   models/pokeballs/   Pokébola e Great Ball (Let's Go)
   draco/*             decodificador Draco (wasm/js) usado pelo GLTFLoader
 src/
@@ -185,8 +207,11 @@ src/
     arena-grand.js    Estádio, fogos de artifício e chamas
     arena-wilds.js    colossos, cactos, túneis, cascatas, ilhas, bangalôs e barcos
     arena-life.js     moradores, ciclistas, táxis e pombos da cidade
-    trainers.js       Red e Chase em cena: posicionamento, poses e reações
-    trainer-models.js modelos reais dos treinadores e das Pokébolas (DAE)
+    trainers.js       treinadores em cena: posicionamento, troca e reações
+    trainer-cast.js   ficha de cada treinador
+    trainer-clips.js  movimentos dos treinadores em poses-chave
+    trainer-face.js   sorriso, boca aberta, olhos e piscadas dos treinadores
+    trainer-models.js modelos dos treinadores (GLB) e das Pokébolas (DAE)
     obstacles.js      modelos, disposição e destroços dos obstáculos
     battle-obstacles.js colisão, cobertura, dano e impacto nos obstáculos
     battle-trainers.js ordens e reações durante a luta
@@ -201,7 +226,13 @@ src/
     battle-projectiles.js projéteis, feixes, áreas e perigos
     abilities.js      execução das habilidades
     ai.js             IA do rival (4 dificuldades, incluindo Treino; com defesa e agarrão)
-    input.js          teclado, mouse, controle (Standard Gamepad) e pointer lock
+    input.js          teclado, mouse, controles e pointer lock
+    pads.js           tipos de controle, legendas e mapeamento dos que fogem do padrão
+    record.js         sequência de vitórias e recordes
+    net.js            ligação entre dois PCs (PeerJS/WebRTC), código da sala e ping
+    netplay.js        luta online: troca de comandos em passos de 1/60 s, atraso e conferência
+    online.js         sala: escolhas, pronto, largada, revanche e quedas
+    ui-online.js      painel da sala
     audio.js          efeitos sintetizados e música do menu e das arenas (WebAudio)
     effects.js        efeitos por elemento: impacto, erupção, carga, corte, raio, feixe
     fx-sprites.js / fx-shapes.js        formas dos efeitos desenhadas em shader (sprites instanciados; raio, feixe, coluna, pontas)
@@ -219,6 +250,9 @@ src/
     arena-split.js    fatia as malhas grandes para não desenhar o que está atrás da câmera
     shadow-cache.js   guarda a sombra do cenário parado
     idle-life.js      gestos na tela de seleção
+    poke-life.js      jeito de cada Pokémon na luta: guarda, apresentação e vitória
+    poke-fall.js      pose de derrota de cada Pokémon
+    body-contact.js   colisão dos braços com o corpo e apoio do corpo caído no chão
     auto-rig.js       esqueleto dos modelos que vieram sem ossos
     settings.js       volumes e comandos salvos no navegador
     ui.js / ui-hud.js / ui-settings.js / ui-icons.js  menu, HUD, pausa, resultado e configurações
@@ -230,7 +264,7 @@ src/
 
 Os lutadores usam modelos `.glb` reais obtidos do repositório aberto **[Pokemon-3D-api/assets](https://github.com/Pokemon-3D-api/assets)** (categoria `regular`, um arquivo por número da Pokédex — por exemplo, `25.glb` → Pikachu, `1.glb` → Bulbasaur, `212.glb` → Scizor, `197.glb` → Umbreon, `210.glb` → Granbull), otimizados com Draco + WebP. Os 23 arquivos ficam em `public/models/<id>.glb` e o decodificador Draco em `public/draco/`.
 
-Os modelos de **Red**, **Chase**, da **Pokébola** e da **Great Ball** foram extraídos da ROM de *Pokémon: Let's Go, Pikachu!* fornecida pelo autor do projeto, para uso pessoal neste projeto de fã, e ficam em `public/models/trainers/` e `public/models/pokeballs/`.
+Os modelos dos **treinadores**, da **Pokébola** e da **Great Ball** foram extraídos da ROM de *Pokémon: Let's Go, Pikachu!* fornecida pelo autor do projeto, para uso pessoal neste projeto de fã, e ficam em `public/models/trainers/` e `public/models/pokeballs/`.
 
 - **Modelos 3D e ambientes**: propriedade de **Nintendo / Creatures Inc. / GAME FREAK inc.**, disponibilizados pelo repositório citado (`regular`) e pelo acervo de cenários 3D do jogo para uso em projetos de fã. O pipeline de otimização do repositório é licenciado em MIT; a licença do repositório **não** transfere a propriedade intelectual dos personagens nem dos cenários. Os GLBs de `public/models/environments/` foram reprocessados offline por `bake-env-glb.mjs` (hierarquia assada em espaço de mundo, LODs e skins removidos) para servir como peças modulares das arenas.
 - **Animação dos lutadores**: todos são animados por ossos, em código: poses em `boneAnim.js` e `quadPoses.js`, marchas em `gaits.js`, golpes em `attacks.js` e acabamento em `body-solver.js`. O `AnimationMixer` continua disponível para um GLB novo que traga clipes (`anims`).
@@ -257,7 +291,7 @@ O comportamento de cada modelo fica em `MODEL_DEFS` (em `src/game/glbModels.js`)
 Pulos simples e pulos duplos sorteiam variantes com sacola embaralhada (`animVariants.js`): a mesma variante nunca sai duas vezes seguida e todas aparecem antes de qualquer repetição.
 
 - **Pulo simples** (`SINGLE_JUMP_VARIANTS`): `impulso` (braços sobem no impulso, um joelho recolhe) e `felino` (passada de ar com tronco inclinado e pata/perna oposta à frente).
-- **Ícones próprios**: um arquivo `public/icones/<nome>.png` (ou `.svg`, com o mesmo nome do `.glb`) substitui o retrato 3D na seleção, na luta e no resultado.
+- **Ícones próprios**: um arquivo `public/icones/<nome>.webp` (ou `.png` e `.svg`, com o mesmo nome do `.glb`) substitui o retrato 3D na seleção, na luta e no resultado.
 - **Regras do corpo a corpo e duração da luta**: `COMBAT` em `config.js`. **Equilíbrio**: `BALANCE`, com [vida, dano] de cada um, medido em torneios bot contra bot (todos contra todos).
 - **Medidor de desempenho**: `F3` mostra quadros por segundo, tempo de processador por quadro, resolução e placa de vídeo.
 - **Pulo duplo** (`src/game/air-moves.js`): cada Pokémon tem o seu, com poses-chave e efeitos com hora marcada; a altura e a duração do pulo são iguais para todos. O formato das poses está explicado no topo de `choreo.js`.
@@ -280,4 +314,4 @@ Pulos simples e pulos duplos sorteiam variantes com sacola embaralhada (`animVar
 - Pular/rolar a página ou trocar de aba durante a luta pausa a batalha automaticamente.
 - Os retratos 3D são gerados em tempo de execução com um renderer temporário; em GPUs muito antigas o carregamento inicial pode demorar alguns segundos.
 - Ursaring, Croagunk, Elekid, Skarmory, Magmortar e Salamence vieram sem esqueleto; `auto-rig.js` cria os ossos no carregamento.
-- Não há modo online/multiplayer; o elenco tem 23 lutadores (os dois lados podem inclusive escolher o mesmo).
+- O online é só entre dois jogadores e depende da rede de cada um: em redes muito fechadas (empresa, algumas operadoras móveis) a ligação pode não completar. O elenco tem 23 lutadores (os dois lados podem inclusive escolher o mesmo).

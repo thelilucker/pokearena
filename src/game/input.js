@@ -1,6 +1,7 @@
 // Entrada de teclado/mouse com suporte a Pointer Lock e fallback de arrastar.
 
-import { settings, normCode, setPadStyle } from './settings.js';
+import { settings, normCode } from './settings.js';
+import { padProfile, readPad, setActivePad } from './pads.js';
 
 export class Input {
   constructor(canvas) {
@@ -17,9 +18,10 @@ export class Input {
     this.onLockLost = null;
     this.onBlur = null;
 
-    // Controles (layout Xbox). Cada um guarda os botões apertados por um instante,
+    // Controles, já traduzidos para o padrão (pads.js). Cada um guarda os botões apertados por um instante,
     // para um toque durante o congelamento do impacto não se perder.
     this.pads = new Map();
+    this.p1Pad = null;      // último controle usado pelo jogador 1
     this.p2Pad = null;      // índice do controle do jogador 2, se houver
     this.device = 'kbd';    // último aparelho usado pelo jogador 1
 
@@ -126,17 +128,19 @@ export class Input {
   // lê os controles; chamado uma vez no começo de cada quadro
   pollPads(dt) {
     const seen = new Set();
-    for (const raw of navigator.getGamepads?.() || []) {
-      if (!raw?.connected) continue;
+    const raws = [...(navigator.getGamepads?.() || [])].filter((raw) => raw?.connected);
+    // sem o controle do P2, quem apertar pode ser ele voltando com outro número (main.js)
+    const p2Lost = this.p2Pad !== null && !raws.some((raw) => raw.index === this.p2Pad);
+    for (const raw of raws) {
       seen.add(raw.index);
-      if (!this.pads.has(raw.index)) setPadStyle(raw.id || '');
       let p = this.pads.get(raw.index);
       if (!p) { p = { index: raw.index, down: new Set(), buffer: new Map(), nav: null, navKey: '', navWait: 0 }; this.pads.set(raw.index, p); }
-      const ax = (i) => { const v = raw.axes[i] || 0; return Math.abs(v) < 0.2 ? 0 : v; };
+      if (p.rev !== settings.rev || p.id !== raw.id) { p.rev = settings.rev; p.id = raw.id; Object.assign(p, padProfile(raw)); }
+      p.raw = raw;
+      const { down, axes } = readPad(raw, p.map);
+      const ax = (i) => (Math.abs(axes[i]) < 0.2 ? 0 : axes[i]);
       p.x = ax(0); p.y = ax(1); p.rx = ax(2); p.ry = ax(3);
       for (const [b, t] of p.buffer) { if (t <= dt) p.buffer.delete(b); else p.buffer.set(b, t - dt); }
-      const down = new Set();
-      raw.buttons.forEach((b, i) => { if (b.pressed || b.value > 0.4) down.add(i); });
       for (const i of down) if (!p.down.has(i)) p.buffer.set(i, 0.16);
       p.down = down;
       // direção do menu: alavanca ou direcional, repetindo ao segurar
@@ -147,9 +151,18 @@ export class Input {
       p.nav = null;
       if (key !== p.navKey) { p.navKey = key; p.navWait = 0.36; if (key) p.nav = [dx, dy]; }
       else if (key && (p.navWait -= dt) <= 0) { p.navWait = 0.12; p.nav = [dx, dy]; }
-      if (raw.index !== this.p2Pad && (down.size || p.x || p.y || p.rx || p.ry)) this.device = 'pad';
+      if (down.size || p.x || p.y || p.rx || p.ry) {
+        setActivePad(p);
+        if (raw.index !== this.p2Pad && !p2Lost) { this.device = 'pad'; this.p1Pad = raw.index; }
+      }
     }
     for (const i of this.pads.keys()) if (!seen.has(i)) this.pads.delete(i);
+  }
+
+  // controle de cada jogador, para as legendas
+  padOf(role) {
+    if (role === 2) return this.pads.get(this.p2Pad);
+    return (this.p1Pad !== this.p2Pad && this.pads.get(this.p1Pad)) || [...this.pads.values()].find((p) => p.index !== this.p2Pad);
   }
 
   padHit(pad, button) { return pad.buffer.delete(button); }
@@ -174,6 +187,13 @@ export class Input {
       ability: (i) => hit(`a${i + 1}`),
       lock: () => hit('lock'),
     };
+  }
+
+  // pular a cutscene de entrada: clique, Espaço, Enter ou os botões de baixo e da direita
+  skipPressed() {
+    let hit = ['Space', 'Enter', 'Mouse0', 'Mouse2'].filter((c) => this.consumePressed(c)).length > 0;
+    for (const pad of this.pads.values()) if (this.padHit(pad, 0) || this.padHit(pad, 1)) hit = true;
+    return hit;
   }
 
   endFrame() {

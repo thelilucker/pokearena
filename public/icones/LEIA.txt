@@ -1,1 +1,1 @@
-Coloque aqui um PNG ou SVG quadrado por Pokemon (pikachu.png, aggron.png...). Ele substitui o retrato 3D.
+Coloque aqui um WebP, PNG ou SVG quadrado por Pokemon (pikachu.webp, aggron.webp...). Ele substitui o retrato 3D.

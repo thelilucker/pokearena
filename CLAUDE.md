@@ -1,6 +1,6 @@
 # PokéArena
 
-Jogo de luta 3D em arena, no navegador, inspirado em *Naruto Storm* e *Dragon Ball Budokai Tenkaichi*. Projeto pessoal de fã do Luiz, sem fins comerciais. Three.js 0.187 + Vite 8, JavaScript puro, sem framework de UI. São 23 lutadores e 8 arenas.
+Jogo de luta 3D em arena, no navegador, inspirado em *Naruto Storm* e *Dragon Ball Budokai Tenkaichi*. Projeto pessoal de fã do Luiz, sem fins comerciais. Three.js 0.187 + Vite 8, JavaScript puro, sem framework de UI. São 23 lutadores, 13 treinadores e 8 arenas.
 
 O `README.md` descreve arquivos, comandos, modelos e como adicionar um Pokémon. Leia a seção "Estrutura" antes de procurar algo. (Alguns trechos dele ainda dizem 22 lutadores; são 23.)
 
@@ -26,6 +26,7 @@ O `README.md` descreve arquivos, comandos, modelos e como adicionar um Pokémon.
 - Barra de energia, ímpeto, escape e perseguição.
 - Clarão preto e branco nos golpes. O resto do impacto ficou: pausa, tremor de câmera, interrupção.
 - Vantagem de tipo: desligada em `TYPE_ADVANTAGE_ENABLED`.
+- Animações próprias de cada Pokémon na tela de seleção: Luiz preferiu os gestos de antes (`idle-life.js`).
 - Ícone do agarrão na barra de golpes.
 - Deslize lateral do Pokémon ao ser selecionado.
 - Refazer os obstáculos com mais detalhe, ou numa versão simplificada: os originais, de formas simples, são os preferidos.
@@ -39,7 +40,8 @@ Tudo em `src/game/config.js`:
 - `BALANCE`: `[vida, dano]` de cada um, medido em torneio.
 - `HEIGHTS`: altura em unidades do jogo. Pequenos 1–2, médios 2,5–3,5, grandes 4–5.
 - `GUARD`, `GRAB` e `DIFFICULTIES`: guarda, agarrão e IA. A distância do arremesso está em `GRAB.throwOut`, `throwUp` e `throwMin`.
-- `BATTLE_TIME`: a luta dura até 3 minutos (180 s), perto da duração das músicas.
+- Rounds (melhor de 1, 3 ou 5): `battle.start(..., { rounds })`. `nextRound()` refaz os lutadores sem a cutscene e guarda placar e estatísticas; entre rounds a fase vai de `finish` a `intro`.
+- `BATTLE_TIME`: cada round dura até 3 minutos (180 s), perto da duração das músicas.
 
 No modo Treino o bot fica parado, de propósito.
 
@@ -55,6 +57,16 @@ Para repetir, num navegador automatizado (Playwright):
 4. Rode todos contra todos, dos dois lados (506 lutas), e ajuste `BALANCE` aos poucos.
 
 Cuidados: reinicie o servidor do Vite depois de editar arquivos, senão um `import()` no teste pega outra cópia do módulo e os ajustes não valem. São só 44 lutas por Pokémon em cada rodada, então diferenças de uns 8 pontos são ruído.
+
+## Online
+
+- Os dois PCs rodam a mesma luta em passos fixos de 1/60 s e trocam só os comandos (`netplay.js`), com 2 a 9 passos de atraso conforme o ping. O serviço público da PeerJS só apresenta um ao outro (`net.js`).
+- **Nada que mude a luta pode usar `Math.random`, relógio ou a câmera direto**: sorteio só em efeito visual. Para mira e trava, use `battle.aimYaw(actor)` e `battle.isActorLocked(actor)`.
+- `battle.player` e `battle.rival` são iguais nos dois PCs; quem joga aqui é `battle.me`. HUD, câmera, tremor e resultado usam `me`/`foe`.
+- `world.update` roda dentro do passo online, porque os obstáculos que renascem entram na colisão.
+- O anfitrião manda posição e vida a cada 15 passos; diferença pequena é corrigida, e fase ou placar diferentes refazem o round.
+- `__BUILD__` (`vite.config.js`) é a assinatura do código: versões diferentes não se conectam. Portátil e site precisam sair do mesmo código.
+- Teste de sincronia: rodar a mesma lista de comandos duas vezes com `battle.online = { side, yaw, commands, skip }`, uma como `player` e outra como `rival`, e comparar posição e vida passo a passo.
 
 ## Desempenho
 
@@ -81,15 +93,23 @@ https://thelilucker.github.io/pokearena/, no GitHub Pages. Cada envio para a `ma
 
 ## Detalhes que já causaram bug
 
+- Controles: `pads.js` traduz tudo para o Standard Gamepad; o resto do jogo só vê o padrão. `input.padHit` consome o toque: não o chame duas vezes para o mesmo botão num `if/else`.
 - Bípedes são animados em `boneAnim.js` e quadrúpedes em `quadPoses.js`. Mudança de guarda, golpe ou passada costuma precisar dos dois.
 - Sinais dos ossos: coxa e braço, X positivo = para trás; canela, X positivo = joelho dobra; braço esquerdo, Z positivo = abre; cauda, X positivo = sobe.
+- Rosto dos treinadores (`trainer-face.js`): os olhos são quadros da textura, e nem todo modelo tem todos; quadro que não existe apaga os olhos. Os extras de cada um ficam em `eyes`, em `trainer-cast.js`.
+- Treinadores (`trainer-body.js`): ao girar um osso, atualize a matriz dele antes de ler a posição do filho, senão o pé escorrega. Direções de braço quase opostas passam pela frente do corpo (`ARC`), senão o braço vira num quadro só.
+- Personalidade dos Pokémon na luta (`poke-life.js`): guarda, apresentação na entrada e vitória de cada um. A tela de seleção usa `idle-life.js`. Nas patas dianteiras dos quadrúpedes, levantar é braço e antebraço com X negativo, e a pata só sai do chão com `X` na pose.
+- O esqueleto é medido com `sizer` em escala 1 (`glbModels.js`). Medir com a altura final aplicada enterra os pés dos grandes.
+- Derrota (`poke-fall.js`): cada um tem uma pose no chão (de bruços, de costas, de lado ou desabado). `body-contact.js` apoia o tronco em dois pontos, deixa cabeça, cauda e membros moles e para de mexer em 1,5 s.
+- Braço dentro do corpo: `fendArms`, em `body-contact.js`, empurra mão e antebraço para fora do tronco e da cabeça. Rode a verificação nas poses novas mesmo assim.
+- O piso das arenas (`arena-kit.js`) fica na altura zero, onde os pés pisam; só a borda sobe 0,012. Piso ou brilho acima de zero cobre os dedos e o pé parece enterrado. Confira pés, asas e caudas na tela real, não só pela medida.
 - Pé preso ao chão tem limite de arrasto em `body-solver.js`. Sem passada durante o movimento, a perna estica.
 - `auto-rig.js` seleciona peças da malha por posição e número de vértices. Ao mudar uma regra, confira o corpo inteiro: a do ombro do Magmortar já pegou as coxas.
 - O contorno (`ink-outline.js`) é uma segunda malha: deformação feita no shader do corpo precisa valer para ele também.
-- Ícones em `public/icones/<nome>.png`; o recorte no rosto está em `FACE`, em `portraits.js`.
+- Ícones em `public/icones/<nome>.webp`; o recorte no rosto está em `FACE`, em `portraits.js`.
 
 ## Próximos passos
 
 1. Teste do `.exe` num Windows de verdade (ainda não confirmado) e playtest com um amigo.
 2. Revisar equilíbrio e ritmo com os comentários dele.
-3. Ideias em aberto: ensinar guarda, agarrão e pulo duplo na primeira luta; opção de qualidade gráfica; relatório de teste para copiar e colar; melhor de 3.
+3. Ideias em aberto: ensinar guarda, agarrão e pulo duplo na primeira luta; opção de qualidade gráfica; relatório de teste para copiar e colar.

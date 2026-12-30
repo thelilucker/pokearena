@@ -29,6 +29,8 @@ export class Combatant {
     this.root.rotation.y = yaw;
     this.pos = this.root.position;
     this.yaw = yaw;
+    this.lookYaw = yaw;  // direção da câmera de quem joga (online)
+    this.lockOn = true;  // mira travada no rival
     battle.group.add(this.root);
 
     this.moveVel = new THREE.Vector3();
@@ -174,15 +176,12 @@ export function updateActorVisual(actor, dt) {
   // ------------------------------------------------ nocaute
   if (actor.dead) {
     const k = 1 - Math.pow(1 - clamp(actor.deathTime / 0.6, 0, 1), 3);
-    if (boneAnim) {
-      // queda com peso: acelera, quica de leve e assenta
-      const fall = 1 - Math.pow(1 - clamp(actor.deathTime / 0.55, 0, 1), 3);
-      const bt = clamp((actor.deathTime - 0.34) / 0.48, 0, 1);
-      const bounce = Math.sin(bt * Math.PI) * Math.exp(-bt * 2.4);
+    if (boneAnim && rig.boneOut) {
+      // a queda e o apoio no chão vêm dos ossos (poke-fall.js, body-contact.js)
+      const o = rig.boneOut;
       rig.visual.scale.set(1, 1, 1);
-      rig.visual.rotation.x += -1.22 * fall + 0.11 * bounce;
-      rig.visual.rotation.z += 0.05 * Math.sin(actor.deathTime * 2.2) * (1 - fall * 0.5);
-      rig.visual.position.y += 0.24 * fall + 0.13 * bounce;
+      rig.visual.position.set(o.x, o.y, o.z);
+      rig.visual.rotation.set(o.rx, o.ry, o.rz);
     } else {
       rig.visual.rotation.x += -1.45 * k;
       rig.visual.position.y += 0.34 * k;

@@ -1,6 +1,7 @@
 import { BATTLE_TIME, COMBAT, GUARD, PROPS, TYPES, typeMultiplier } from './config.js';
 import { clamp, yawFromDir } from './utils.js';
 import { audio } from './audio.js';
+import { addResult } from './record.js';
 import { elementOf } from './effects.js';
 
 const TYPE_PARTICLES = {
@@ -40,7 +41,7 @@ export const combatMethods = {
       const td = Math.hypot(tdx, tdz) || 1;
       let useTarget = this.isActorLocked(actor);
       if (!useTarget && td <= 5.4) {
-        const dot = Math.sin(this.cam.yaw) * (tdx / td) + Math.cos(this.cam.yaw) * (tdz / td);
+        const look = this.aimYaw(actor), dot = Math.sin(look) * (tdx / td) + Math.cos(look) * (tdz / td);
         if (dot > 0.62) useTarget = true;
       }
       if (useTarget) {
@@ -51,13 +52,13 @@ export const combatMethods = {
       }
     }
     if (aimYaw === undefined) {
-      aimYaw = actor.isPlayer ? this.cam.yaw : actor.yaw;
+      aimYaw = this.aimYaw(actor);
       dirX = Math.sin(aimYaw);
       dirZ = Math.cos(aimYaw);
     }
 
     // rival longe e objeto quebrável por perto: o jogador bate no objeto
-    if (actor.isPlayer && (!opp || this.horizontalDistance(actor, opp) > 4.6)) {
+    if ((actor.isPlayer || this.versus || this.online) && (!opp || this.horizontalDistance(actor, opp) > 4.6)) {
       const prop = this.nearestProp(actor, 2.2);
       if (prop) {
         aimYaw = yawFromDir(prop.x - actor.pos.x, prop.z - actor.pos.z);
@@ -292,9 +293,9 @@ export const combatMethods = {
         audio.block();
         this.onBlock(target);
         if (opts.hitstop) this.hitStop = Math.max(this.hitStop, opts.hitstop * 0.55 * (source?.isPlayer ? 1 : 0.85));
-        this.addShake(source?.isPlayer ? 0.09 : 0.06);
-        if (target.isPlayer) this.ui.vignette('shield');
-        else if (source?.isPlayer) this.ui.vignette('hit');
+        this.addShake(source === this.me ? 0.09 : 0.06);
+        if (target === this.me) this.ui.vignette('shield');
+        else if (source === this.me) this.ui.vignette('hit');
         if (opts.knockback > 0) {
           let dx = 0, dz = 0;
           if (opts.dir) { dx = opts.dir.x; dz = opts.dir.z; }
@@ -317,7 +318,7 @@ export const combatMethods = {
     target.stats.damageTaken += hpDmg + absorbed;
 
     const numPos = { x: target.pos.x, y: target.pos.y + target.headY, z: target.pos.z };
-    const sourceKind = source?.isPlayer ? 'hit' : 'taken';
+    const sourceKind = source === this.me ? 'hit' : 'taken';
     if (absorbed > 0 && remaining <= 0) {
       this.ui.damage(numPos, String(Math.round(absorbed)), 'shield');
     } else {
@@ -341,11 +342,11 @@ export const combatMethods = {
 
     target.flash = 0.12;
     if (opts.hitstop) this.hitStop = Math.max(this.hitStop, solid ? (opts.heavy ? Math.max(0.11, opts.hitstop * 1.6) : opts.hitstop * 1.7) : opts.hitstop);
-    this.addShake(opts.heavy ? (source?.isPlayer ? 0.52 : 0.32) : (source?.isPlayer ? 0.17 : 0.1),
+    this.addShake(opts.heavy ? (source === this.me ? 0.52 : 0.32) : (source === this.me ? 0.17 : 0.1),
       opts.heavy ? 0.55 : 0.16, opts.heavy ? -0.55 : -0.08);
 
-    if (source?.isPlayer) this.ui.vignette(hpDmg > 0 ? (opts.heavy ? 'hit-heavy' : 'hit') : 'shield');
-    else if (target.isPlayer && hpDmg > 0) this.ui.vignette(opts.heavy || hpDmg > target.maxHp * 0.18 ? 'hurt-heavy' : 'hurt');
+    if (source === this.me) this.ui.vignette(hpDmg > 0 ? (opts.heavy ? 'hit-heavy' : 'hit') : 'shield');
+    else if (target === this.me && hpDmg > 0) this.ui.vignette(opts.heavy || hpDmg > target.maxHp * 0.18 ? 'hurt-heavy' : 'hurt');
 
     if (opts.interrupt && target.channel) this.endChannel(target, true);
     if (opts.heavy || opts.interrupt) {
@@ -454,8 +455,8 @@ export const combatMethods = {
     });
     audio.guardBreak();
     this.ui.damage({ x: actor.pos.x, y: actor.pos.y + actor.headY, z: actor.pos.z }, '', 'broken', true);
-    this.ui.vignette(actor.isPlayer ? 'hurt-heavy' : 'hit-heavy');
-    this.addShake(actor.isPlayer ? 0.34 : 0.2, 0.3, -0.32);
+    this.ui.vignette(actor === this.me ? 'hurt-heavy' : 'hit-heavy');
+    this.addShake(actor === this.me ? 0.34 : 0.2, 0.3, -0.32);
   },
 
   damageInRadius(pos, radius, source, opts = {}) {
@@ -526,6 +527,7 @@ export const combatMethods = {
     this.phase = 'finish';
     this.phaseTime = 0;
     this.winner = winner;
+    this.wins[winner === this.player ? 0 : 1]++;
     this.finishReason = reason;
     this.hitStop = 0;
     this.timeScale = 1;
@@ -572,16 +574,21 @@ export const combatMethods = {
       maxHp: actor.maxHp,
       stats: { ...actor.stats },
     });
+    // online, o resultado é contado do meu lado
+    const { me, foe } = this;
     return {
-      playerWin: this.winner === this.player,
+      playerWin: this.winner === me,
       versus: this.versus,
+      online: !!this.online,
       reason: this.finishReason,
-      timeUsed: BATTLE_TIME - Math.max(0, this.timeLeft),
+      rounds: this.rounds,
+      wins: me === this.player ? [...this.wins] : [...this.wins].reverse(),
+      timeUsed: this.timeSpent + BATTLE_TIME - Math.max(0, this.timeLeft),
       timeLeft: Math.max(0, this.timeLeft),
       difficulty: this.difficulty,
       selection: this.selection,
-      player: mk(this.player),
-      rival: mk(this.rival),
+      player: mk(me),
+      rival: mk(foe),
     };
   },
 
@@ -590,6 +597,7 @@ export const combatMethods = {
     this.phase = 'result';
     this.phaseTime = 0;
     this.result = this.buildResult();
+    this.result.streak = addResult(this.result);
     if (this.result.playerWin || this.versus) audio.victory();
     else audio.defeat();
     this.ui.showResult(this.result);

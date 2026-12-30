@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { TYPES } from './config.js';
 import { clamp, formatTime } from './utils.js';
 import { icon } from './ui-icons.js';
-import { settings, actionLabel } from './settings.js';
+import { settings } from './settings.js';
+import { actionLabel } from './pads.js';
 
 // HUD de luta: vida e efeitos do jogador embaixo à esquerda, golpes embaixo à
 // direita, relógio e vida do rival no alto. Só números e ícones.
@@ -41,7 +42,7 @@ export const hudMethods = {
   buildHud() {
     const R = this.refs, hud = R.hud;
     hud.innerHTML = `
-      <div class="hud-top"><div class="clock" id="hud-timer"></div>${fighterHTML('r')}</div>
+      <div class="hud-top"><div class="clock-row"><span class="wins"></span><div class="clock" id="hud-timer"></div><span class="wins foe"></span></div><span class="ping"></span>${fighterHTML('r')}</div>
       ${fighterHTML('p')}
       <div class="combo" id="hud-combo"><span></span></div>
       <div class="combo two" id="hud-combo-2"><span></span></div>
@@ -53,6 +54,7 @@ export const hudMethods = {
       const root = document.getElementById(`hud-${k}`), q = (c) => root.querySelector(c);
       R[k] = { root, img: q('img'), hp: q('.unit-hp'), fx: q('.unit-fx'), fill: q('.hp-fill'), lag: q('.hp-lag'), guard: q('.guard'), guardFill: q('.guard i'), ward: q('.ward i') };
     }
+    R.wins = [...hud.querySelectorAll('.wins')];
     R.timer = document.getElementById('hud-timer');
     R.combos = ['hud-combo', 'hud-combo-2'].map((id) => document.getElementById(id));
     R.abilities = ['hud-abilities', 'hud-abilities-2'].map((id) => document.getElementById(id));
@@ -60,7 +62,7 @@ export const hudMethods = {
   },
 
   setupFight(battle) {
-    const R = this.refs, { player: p, rival: r } = battle;
+    const R = this.refs, { me: p, foe: r } = battle;
     this.battle = battle;
     this.hideCutscene?.();
     for (const [k, actor] of [['p', p], ['r', r]]) {
@@ -75,7 +77,9 @@ export const hudMethods = {
     }
     // a dois, cada jogador tem vida e golpes no seu canto; contra o bot, o rival fica no alto
     R.hud.classList.toggle('duo', battle.versus);
+    R.hud.classList.toggle('online', !!battle.online);
     (battle.versus ? R.hud : R.hudTop).appendChild(R.r.root);
+    for (const el of R.wins) el.innerHTML = battle.rounds > 1 ? '<i></i>'.repeat(battle.need) : '';
     this.skills = [];
     R.abilities[1].innerHTML = '';
     (battle.versus ? [p, r] : [p]).forEach((a, who) => {
@@ -102,7 +106,7 @@ export const hudMethods = {
     R.reticle.classList.add('off');
     R.reticle.style.setProperty('--rc', TYPES[r.type].color);
     this.lag = { p: 100, r: 100 };
-    this.cache = { p: { fxMax: {} }, r: { fxMax: {} }, timer: '', low: null, keysRev: '', combos: [{ n: -1, on: false }, { n: -1, on: false }], reticleOn: null, reticleX: -999, reticleY: -999 };
+    this.cache = { p: { fxMax: {} }, r: { fxMax: {} }, timer: '', wins: '', low: null, keysRev: '', combos: [{ n: -1, on: false }, { n: -1, on: false }], reticleOn: null, reticleX: -999, reticleY: -999 };
   },
 
   _syncFighter(k, a, step) {
@@ -128,7 +132,7 @@ export const hudMethods = {
   },
 
   sync(battle, dt = 0) {
-    const p = battle.player, r = battle.rival;
+    const p = battle.me, r = battle.foe;
     if (!p || !r || !this.cache) return;
     this.battle = battle;
     const c = this.cache, R = this.refs, step = Math.max(0, dt);
@@ -137,12 +141,14 @@ export const hudMethods = {
 
     const time = formatTime(battle.timeLeft);
     if (time !== c.timer) { c.timer = time; R.timer.textContent = time; }
+    const score = p === battle.player ? battle.wins : [battle.wins[1], battle.wins[0]], wins = score.join();
+    if (wins !== c.wins) { c.wins = wins; R.wins.forEach((el, k) => [...el.children].forEach((x, i) => x.classList.toggle('on', i < score[k]))); }
     const low = battle.timeLeft <= 10.5 && battle.phase === 'fight';
     if (low !== c.low) { c.low = low; R.timer.classList.toggle('low', low); }
 
     // ------------------------------------------------------------ recargas
-    const device = battle.input.device, rev = `${device}${settings.rev}`;
-    if (rev !== c.keysRev) { c.keysRev = rev; for (const s of this.skills) s.key.textContent = actionLabel(s.action, s.who ? 'pad' : device); }
+    const device = battle.input.device, pads = [battle.input.padOf(1), battle.input.padOf(2)], rev = `${device}${settings.rev}|${pads.map((x) => x?.index + x?.style)}`;
+    if (rev !== c.keysRev) { c.keysRev = rev; for (const s of this.skills) s.key.textContent = actionLabel(s.action, s.who ? 'pad' : device, pads[s.who]); }
     for (const s of this.skills) {
       const left = Math.max(0, s.left()), ratio = clamp(left / s.total, 0, 1);
       if (Math.abs(ratio - s.ratio) > 0.003 || (!ratio && s.ratio)) { s.ratio = ratio; s.el.style.setProperty('--cd', ratio.toFixed(3)); }

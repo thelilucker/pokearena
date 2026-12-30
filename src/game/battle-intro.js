@@ -121,12 +121,7 @@ export const entranceMethods = {
 
     // pulo: clique, Espaço/Enter ou botão A/B do controle (ignora o primeiro instante)
     let skip = false;
-    if (t > 0.12) {
-      const inp = this.input;
-      skip = inp.consumePressed('Space') || inp.consumePressed('Enter')
-        || inp.consumePressed('Mouse0') || inp.consumePressed('Mouse2');
-      for (const pad of inp.pads.values()) if (inp.padHit(pad, 0) || inp.padHit(pad, 1)) skip = true;
-    }
+    if (t > 0.12) skip = this.online ? this.online.skip() : this.input.skipPressed();
     if (skip || t >= SIDE_LEN * 2) { this._finishEntrance(); return; }
 
     this._entranceCamera(t, dt);
@@ -192,7 +187,7 @@ export const entranceMethods = {
       // amassa no pouso e volta passando um pouco do ponto
       const q = age - e.landAge, j = Math.exp(-q * 9) * Math.cos(q * 24) * 0.17;
       actor.root.scale.set(1 + j * 0.7, 1 - j, 1 + j * 0.7);
-      actor.victory = q > 0.3 && q < 1.05; // apresentação antes de assumir a guarda
+      actor.hello = q > 0.18 ? (q - 0.18) * 1.25 : -1; // apresentação antes de assumir a guarda (poke-life.js)
     } else {
       const g = 0.25 + 0.75 * outBack(grow), stretch = clamp(-actor.vy * 0.012, 0, 0.14);
       actor.root.scale.set(g * (1 - stretch * 0.6), g * (1 + stretch), g * (1 - stretch * 0.6));
@@ -264,6 +259,7 @@ export const entranceMethods = {
       a.vy = 0;
       a.grounded = true;
       a.victory = false;
+      a.hello = -1;
       a.flash = 0;
       updateActorVisual(a, 0);
     }

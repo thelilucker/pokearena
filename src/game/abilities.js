@@ -8,19 +8,19 @@ const LIMIT = ARENA_RADIUS - 2;
 
 function aimTarget(battle, actor, opp, { cone = 0.7, range = Infinity } = {}) {
   if (!opp || opp.dead) return null;
-  if (!actor.isPlayer || battle.locked) return opp;
+  if (battle.isActorLocked(actor)) return opp;
   const dx = opp.pos.x - actor.pos.x, dz = opp.pos.z - actor.pos.z;
   const dist = Math.hypot(dx, dz) || 1;
   if (dist > range) return null;
-  const fx = Math.sin(battle.cam.yaw), fz = Math.cos(battle.cam.yaw);
+  const yaw = battle.aimYaw(actor), fx = Math.sin(yaw), fz = Math.cos(yaw);
   return (fx * dx + fz * dz) / dist >= cone ? opp : null;
 }
 
 function getAimPoint(actor, opp, battle, range) {
-  if (opp && (battle.locked || !actor.isPlayer)) {
+  if (opp && battle.isActorLocked(actor)) {
     return { x: clamp(opp.pos.x, -LIMIT, LIMIT), z: clamp(opp.pos.z, -LIMIT, LIMIT) };
   }
-  const fx = Math.sin(battle.cam.yaw), fz = Math.cos(battle.cam.yaw);
+  const yaw = battle.aimYaw(actor), fx = Math.sin(yaw), fz = Math.cos(yaw);
   let tx = actor.pos.x + fx * Math.min(range * 0.62, 15);
   let tz = actor.pos.z + fz * Math.min(range * 0.62, 15);
   if (opp && !opp.dead) {
@@ -37,7 +37,7 @@ function getAimPoint(actor, opp, battle, range) {
 function faceTargetYaw(battle, actor, target, dirX = 0, dirZ = 0) {
   if (target) return yawFromDir(target.pos.x - actor.pos.x, target.pos.z - actor.pos.z);
   if (dirX || dirZ) return yawFromDir(dirX, dirZ);
-  return actor.isPlayer ? battle.cam.yaw : actor.yaw;
+  return battle.aimYaw(actor);
 }
 
 // Preparo de cada tipo de golpe, em segundos: o corpo recua e junta energia, e só
@@ -83,12 +83,9 @@ function castAbility(battle, actor, index) {
     if (target) {
       dx = target.pos.x - actor.pos.x;
       dz = target.pos.z - actor.pos.z;
-    } else if (actor.isPlayer) {
-      dx = Math.sin(battle.cam.yaw);
-      dz = Math.cos(battle.cam.yaw);
     } else {
-      dx = actor.facingX;
-      dz = actor.facingZ;
+      dx = Math.sin(battle.aimYaw(actor));
+      dz = Math.cos(battle.aimYaw(actor));
     }
     const l = Math.hypot(dx, dz) || 1;
     dx /= l; dz /= l;
@@ -124,7 +121,7 @@ function castAbility(battle, actor, index) {
     const target = aimTarget(battle, actor, opp, { cone: kind === 'drainProjectile' ? 0.58 : 0.68, range: maxRange });
     const aim = () => {
       if (target && !target.dead) return new THREE.Vector3(target.pos.x - actor.pos.x, target.pos.y + target.mid - actor.pos.y - actor.mid, target.pos.z - actor.pos.z).normalize();
-      return actor.isPlayer ? new THREE.Vector3(Math.sin(battle.cam.yaw), 0, Math.cos(battle.cam.yaw)) : new THREE.Vector3(actor.facingX, 0, actor.facingZ);
+      return new THREE.Vector3(Math.sin(battle.aimYaw(actor)), 0, Math.cos(battle.aimYaw(actor)));
     };
     const first = aim(), col = ability.color || TYPES[actor.type].color;
     startCast(battle, actor, index, ability, cd, faceTargetYaw(battle, actor, target, first.x, first.z), () => {
@@ -246,7 +243,7 @@ function castAbility(battle, actor, index) {
     const target = aimTarget(battle, actor, opp, { cone: 0.62, range: ability.range + 2.2 });
     const aimYaw = target
       ? yawFromDir(opp.pos.x - actor.pos.x, opp.pos.z - actor.pos.z)
-      : (actor.isPlayer ? battle.cam.yaw : actor.yaw);
+      : battle.aimYaw(actor);
     startCast(battle, actor, index, ability, cd, aimYaw, () => {
     const reach = ability.range;
     const dx = Math.sin(aimYaw), dz = Math.cos(aimYaw);
@@ -319,8 +316,7 @@ function castAbility(battle, actor, index) {
       dir = new THREE.Vector3(target.pos.x, target.pos.y + target.mid, target.pos.z)
         .sub(new THREE.Vector3(actor.pos.x, actor.pos.y + actor.mid, actor.pos.z)).normalize();
     } else {
-      const fx = actor.isPlayer ? Math.sin(battle.cam.yaw) : actor.facingX;
-      const fz = actor.isPlayer ? Math.cos(battle.cam.yaw) : actor.facingZ;
+      const fx = Math.sin(battle.aimYaw(actor)), fz = Math.cos(battle.aimYaw(actor));
       dir = new THREE.Vector3(fx, 0, fz).normalize();
     }
     const aimYaw = yawFromDir(dir.x, dir.z);

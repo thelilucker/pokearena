@@ -80,19 +80,59 @@ export class Battle {
     this.group.visible = false;
   }
 
+  // Online, cada PC vê a luta do seu lado: me é quem joga aqui. Fora dela, é o P1.
+  get me() { return this.online?.side === 'rival' ? this.rival : this.player; }
+  get foe() { return this.online?.side === 'rival' ? this.player : this.rival; }
+
   // ------------------------------------------------------------------ ciclo
   // versus: o rival é o jogador 2, no mesmo computador
-  start(playerId, rivalId, difficultyId, { versus = false } = {}) {
+  // rounds: melhor de 1, 3 ou 5
+  start(playerId, rivalId, difficultyId, { versus = false, rounds = 1 } = {}) {
     this.clearBattle();
     this.versus = versus;
     this.selection = { playerId, rivalId, difficultyId };
     this.difficulty = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
-    if (versus) this.difficulty = { ...DIFFICULTIES.normal, damageScale: 1, specialCdScale: 1 };
+    if (versus || this.online) this.difficulty = { ...DIFFICULTIES.normal, damageScale: 1, specialCdScale: 1 };
+    this.rounds = rounds;
+    this.need = Math.ceil(rounds / 2); // rounds para vencer a partida
+    this.wins = [0, 0];
+    this.round = 1;
+    this.timeSpent = 0;                // tempo dos rounds anteriores
 
+    this.setupRound();
+    // cutscene de entrada: treinadores lançam as Pokébolas e os lutadores saem delas
+    this.beginEntrance();
+  }
+
+  // round seguinte: tudo novo menos o placar e as estatísticas, sem a cutscene
+  nextRound() {
+    const stats = this.actors.map((a) => a.stats);
+    this.timeSpent += BATTLE_TIME - Math.max(0, this.timeLeft);
+    this.round++;
+    this.clearField();
+    this.setupRound();
+    this.actors.forEach((a, i) => { a.stats = stats[i]; });
+    this.phase = 'intro';
+    this.arenaReact('start', this.player);
+  }
+
+  // online: refaz o round com o placar dado, quando os dois PCs se desencontram
+  resumeRound({ wins, round }) {
+    this.wins = [...wins];
+    this.round = round;
+    this.clearField();
+    this.setupRound();
+    this.phase = 'intro';
+  }
+
+  setupRound() {
+    const { playerId, rivalId } = this.selection;
     this.player = new Combatant(this, playerId, true, 0, 9, Math.PI);
     this.rival = new Combatant(this, rivalId, false, 0, -9, 0);
     this.actors = [this.player, this.rival];
-    this.world.setFocus(versus ? [this.player.pos, this.rival.pos] : [this.player.pos]);
+    this.world.setFocus(this.versus ? [this.player.pos, this.rival.pos] : [this.me.pos]);
+    // o ritmo da animação é sorteado; online, tem de ser igual nos dois PCs
+    if (this.online) this.actors.forEach(({ rig }, i) => { rig.phase = i * 2; if (rig.bones) rig.bones.phase = i * 2; });
 
     this.group.visible = true;
     this.phase = 'entrance';
@@ -114,7 +154,11 @@ export class Battle {
     this.paused = false;
     this.cinematic = null;
     this.finishReason = 'ko';
-    this.introMarkers = [
+    this.wiped = false;
+    this.introMarkers = this.rounds > 1 ? [
+      { t: 0.3, text: this.round === this.rounds ? 'Round final' : `Round ${this.round}`, hold: 1.1 },
+      { t: 1.68, text: 'LUTE!', fight: true },
+    ] : [
       { t: 0.18, text: '3' },
       { t: 0.68, text: '2' },
       { t: 1.18, text: '1' },
@@ -127,12 +171,19 @@ export class Battle {
     audio.resume();
     this.ui.setupFight(this);
     this.snapCamera();
-    // cutscene de entrada: treinadores lançam as Pokébolas e os lutadores saem delas
-    this.beginEntrance();
   }
 
   clearBattle() {
     this.cleanupEntrance?.();
+    this.clearField();
+    this.phase = 'idle';
+    this.paused = false;
+    this.group.visible = false;
+    this.result = null;
+  }
+
+  // tira da arena os lutadores e o que sobrou da luta
+  clearField() {
     this.world.trainers.reset();
     this.world.obstacles.reset();
     this.world.setFocus(null);
@@ -150,10 +201,6 @@ export class Battle {
     this.player = null;
     this.rival = null;
     this.effects.clear();
-    this.phase = 'idle';
-    this.paused = false;
-    this.group.visible = false;
-    this.result = null;
   }
 
   setPaused(paused) {
@@ -186,7 +233,7 @@ export class Battle {
       this.introCam = Math.max(0.5, this.introCam - real * 0.28);
       while (this.introIndex < this.introMarkers.length && this.phaseTime >= this.introMarkers[this.introIndex].t) {
         const m = this.introMarkers[this.introIndex++];
-        this.ui.banner(m.text, m.fight ? 'fight' : 'count', m.fight ? 0.9 : 0.44);
+        this.ui.banner(m.text, m.fight ? 'fight' : 'count', m.fight ? 0.9 : m.hold || 0.44);
         if (m.fight) {
           audio.fightStart();
           this.phase = 'fight';
@@ -220,8 +267,14 @@ export class Battle {
       this.phaseTime += real;
       this.timeLeft -= real;
 
-      this.updateHumanInput(this.player, this.input.commands(1));
-      if (this.versus) this.updateHumanInput(this.rival, this.input.commands(2));
+      if (this.online) {
+        for (const a of this.actors) {
+          const side = a.isPlayer ? 'player' : 'rival';
+          a.lookYaw = this.online.yaw(side);
+          this.updateHumanInput(a, this.online.commands(side));
+        }
+      } else this.updateHumanInput(this.player, this.input.commands(1));
+      if (this.online) { /* os dois já jogaram */ } else if (this.versus) this.updateHumanInput(this.rival, this.input.commands(2));
       else updateAI(this, this.rival, this.player, real);
       for (const a of this.actors) this.updateActor(a, real);
       this.resolveOverlap();
@@ -258,7 +311,10 @@ export class Battle {
       this.updateCamera(real);
       this.effects.update(dt);
       this.ui.sync(this, real);
-      if (this.phaseTime >= 2.1) this.showResult();
+      if (this.phaseTime < 2.1) return;
+      if (Math.max(...this.wins) >= this.need) this.showResult();
+      else if (!this.wiped) { this.wiped = true; this.ui.roundWipe(); }
+      else if (this.phaseTime >= 2.3) this.nextRound(); // com a faixa cobrindo a tela
       return;
     }
 
@@ -281,9 +337,9 @@ export class Battle {
       if (actor) actor.moveDir.set(0, 0, 0);
       return;
     }
-    const cam = this.cam;
     const { f, s } = cmd;
-    const fx = Math.sin(cam.yaw), fz = Math.cos(cam.yaw);
+    const look = this.online ? actor.lookYaw : this.cam.yaw; // a dois no mesmo PC, a câmera é uma só
+    const fx = Math.sin(look), fz = Math.cos(look);
     const rx = -fz, rz = fx;
     let mx = fx * f + rx * s;
     let mz = fz * f + rz * s;
@@ -296,7 +352,7 @@ export class Battle {
       actor.moveDir.set(0, 0, 0);
     }
 
-    if (cmd.lock() && !this.versus) this.toggleLock();
+    if (cmd.lock() && !this.versus) this.toggleLock(actor);
 
     // Segurando a guarda, o ataque vira um agarrão que quebra a defesa do adversário.
     this.setGuard(actor, cmd.guard);
@@ -353,9 +409,11 @@ export class Battle {
     }
   }
 
-  toggleLock() {
-    if (this.phase !== 'fight' || !this.player || this.player.dead) return;
-    this.locked = !this.locked;
+  toggleLock(actor = this.player) {
+    if (this.phase !== 'fight' || !actor || actor.dead) return;
+    actor.lockOn = !actor.lockOn;
+    if (actor !== this.me) return;
+    this.locked = actor.lockOn;
     this.cam.orbit = 0;
     audio.lockOn(this.locked);
   }
@@ -747,8 +805,8 @@ export class Battle {
     if (outMove > 0) { actor.moveVel.x -= nx * outMove; actor.moveVel.z -= nz * outMove; }
     if (flash && actor.barrierCooldown <= 0 && (outward > 1.5 || outMove > 1.5 || actor.dash)) {
       actor.barrierCooldown = 0.4;
-      this.world.flashBarrier(actor.pos.x, actor.pos.z, actor.isPlayer ? 0x7fe8ff : 0xffa27a);
-      this.addShake(actor.isPlayer ? 0.06 : 0.02);
+      this.world.flashBarrier(actor.pos.x, actor.pos.z, actor === this.me ? 0x7fe8ff : 0xffa27a);
+      this.addShake(actor === this.me ? 0.06 : 0.02);
       this.effects.spawnParticles({ x: actor.pos.x, y: actor.pos.y + actor.mid, z: actor.pos.z }, {
         count: 7, colors: ['#9fefff', '#ffffff'], speed: [1, 3], direction: { x: -nx, y: 0.25, z: -nz }, spread: 0.7, size: [0.05, 0.13], life: [0.2, 0.4],
       });
@@ -781,9 +839,9 @@ export class Battle {
   }
 
   updateCamera(dt, snap = false) {
-    const player = this.player, rival = this.rival;
+    const player = this.me, rival = this.foe;
     if (!player || !rival) return;
-    if (!snap && this.phase === 'fight' && !this.player.dead && !this.versus) this.applyLook(dt);
+    if (!snap && this.phase === 'fight' && !player.dead && !this.versus) this.applyLook(dt);
 
     const focusX = player.pos.x, body = clamp(0.42 + 0.58 * player.size, 0.6, 1.6), focusY = player.pos.y + player.headY * 0.7, focusZ = player.pos.z;
     const dx = rival.pos.x - player.pos.x, dz = rival.pos.z - player.pos.z;
@@ -903,7 +961,12 @@ export class Battle {
   }
 
   isActorLocked(actor) {
-    return actor.isPlayer ? this.locked : true;
+    return this.online || actor.isPlayer ? actor.lockOn : true;
+  }
+
+  // para onde o golpe vai sem alvo: a câmera de quem joga, ou a frente do bot
+  aimYaw(actor) {
+    return this.online ? actor.lookYaw : actor.isPlayer ? this.cam.yaw : actor.yaw;
   }
 
   horizontalDistance(a, b) {

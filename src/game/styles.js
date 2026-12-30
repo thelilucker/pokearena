@@ -39,7 +39,7 @@ const STYLES = {
   // espantalho: braços abertos em L, oscila como planta ao vento
   cacturne: { soft: 0.28, attack: 'whip', arms: { up: [1, -0.62, 0.05], fore: [0.72, -0.90, 0.30] }, guard: { aL: [-0.25, -0.20, 0.42], fL: [-0.70, 0, 0.55], aR: [0.05, 0.20, 0.30], fR: [-0.30, 0, -0.10] }, tempo: 2.4, bounce: 0.3, sway: 2.6, lean: 0.06, head: 0.05, width: 1.0, crouch: 0.02, armSwing: 0.8, pad: 1.1 },
   granbull: { attack: 'brawler', arms: { up: [0.95, -1, 0.10], fore: [0.30, -1, 0.55] }, guard: { aL: [-0.60, 0, 0.18], fL: [-0.70, 0, 0], aR: [-0.30, 0, 0.24], fR: [-1.00, 0, 0] }, tempo: 3.2, bounce: 0.7, sway: 1.3, lean: 0.12, head: -0.10, crouch: 0.03, width: 1.12, pad: 1.0 },
-  noctowl: { soft: 0.25, attack: 'wing', arms: null, wings: true, guard: { aL: [0.05, 0, 0.12], fL: [0.10, 0, 0], aR: [0.05, 0, 0.12], fR: [0.10, 0, 0] }, tempo: 2.6, bounce: 0.35, sway: 1.1, lean: 0.06, reach: 0.7, stagger: 0.02, crouch: 0.02 },
+  noctowl: { soft: 0.25, attack: 'wing', arms: null, wings: true, guard: { aL: [0.05, 0, 0.62], fL: [0.10, 0, 0], aR: [0.05, 0, 0.62], fR: [0.10, 0, 0] }, tempo: 2.6, bounce: 0.35, sway: 1.1, lean: 0.06, reach: 0.7, stagger: 0.02, crouch: 0.02 },
   skarmory: { attack: 'wing', arms: null, wings: true, guard: { aL: [0, 0, -0.10], fL: [0.05, 0, -0.10], aR: [0, 0, -0.10], fR: [0.05, 0, -0.10] }, tempo: 3.0, bounce: 0.5, sway: 1.0, lean: 0.05, reach: 0.7, stagger: 0.05, crouch: 0.03 },
   mismagius: { attack: 'whip', arms: null, wings: true, guard: { aL: [-0.10, 0, 0.12], fL: [-0.10, 0, 0], aR: [0, 0, 0.12], fR: [-0.10, 0, 0] }, tempo: 2.2, bounce: 0.3, sway: 1.6, lean: 0.02, reach: 0.7 },
   bulbasaur: { squat: -0.4, arms: null, attack: 'beast', tempo: 3.4, bounce: 0.7, crouch: 0.03, stagger: 0.03 },

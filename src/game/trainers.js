@@ -1,11 +1,13 @@
-// Treinadores à beira da quadra: P1 usa Red e P2 usa Chase. O fallback
-// procedural mantém aparência e reações caso os modelos DAE não carreguem.
+// Treinadores à beira da quadra, um de cada lado, escolhidos em trainer-cast.js.
+// A figura procedural mantém aparência e reações se o modelo não carregar.
 import * as THREE from 'three';
 import { createOutlineMaterial, createOutlineMesh, toonGradient } from './world-anime.js';
 import { loadTrainerModel, cloneTrainerScene, normalizeTrainerScene } from './trainer-models.js';
 import { applyBody } from './trainer-body.js';
 import { TrainerBody } from './trainer-moves.js';
+import { CAST, DEFAULT_TRAINERS } from './trainer-cast.js';
 
+// quem está em cada lado agora; `color` é a cor do lado, `name` muda com a escolha
 export const TRAINERS = {
   player: { name: 'Red', z: 27.4, color: '#40d6c4', skin: '#8d5a3c', hair: '#27305e', coat: '#1f9c94', trim: '#ffb347', legs: '#2b2f4a', boots: '#f1e4c8' },
   rival: { name: 'Chase', z: -27.4, color: '#e85460', skin: '#e6b48e', hair: '#e9e6f2', coat: '#8f2440', trim: '#2a2433', legs: '#3a3442', boots: '#1f1b28' },
@@ -129,46 +131,50 @@ class Trainer {
     this.yaw = side === 'rival' ? 0 : Math.PI;
     this.focus = new THREE.Vector3();
 
+    this.shown = true;
     this.throwT = null; // instante do arremesso da entrada, ou null fora dela
-    this.realModel = null;
-    this.realReady = false;
-    loadTrainerModel(side).then((root) => {
-      const clone = cloneTrainerScene(root);
-      // Escala calibrada pela área da Floresta: Red e Chase ficam em 3.60 unidades.
-      const trainerHeight = 3.60;
-      const wrapper = normalizeTrainerScene(clone, trainerHeight, side);
-      wrapper.position.set(0, 0.02, 0);
-      wrapper.userData.restY = 0.02;
-      // Ajuste de yaw: DAE vem orientado para a frente em Y-UP; corrigimos o lado
-      // para que P1 olhe ao centro (-Z) e P2 olhe ao centro (+Z).
-      const yawToCenter = side === 'rival' ? 0 : Math.PI;
-      wrapper.rotation.set(0, yawToCenter, 0);
-      this.realModel = wrapper;
-      this.fig.root.visible = false;
-      this.group.add(wrapper);
-      this.body = new TrainerBody(wrapper, side, yawToCenter);
-      this.realReady = true;
-    }).catch((err) => console.warn(`[PokéArena] não foi possível carregar o treinador ${side}`, err));
+    this.front = side === 'rival' ? 0 : Math.PI; // P1 olha para -Z e P2 para +Z
+    this.models = {}; // corpos já montados, por treinador
+    this.set(DEFAULT_TRAINERS[side]);
   }
+
+  // troca o treinador deste lado; devolve quando ele estiver em cena
+  async set(id) {
+    this.id = id;
+    this.def.name = CAST[id].name;
+    try {
+      this.models[id] ||= await buildTrainer(id, this.front);
+      if (this.id !== id) return; // escolheram outro enquanto carregava
+      this.model?.wrapper.removeFromParent();
+      this.model = this.models[id];
+      this.model.body.low = false;
+      this.group.add(this.model.wrapper);
+      this.fig.root.visible = false;
+    } catch (err) { console.warn(`[PokéArena] não foi possível carregar o treinador ${id}`, err); }
+  }
+
+  get realModel() { return this.model?.wrapper; }
+  get body() { return this.model?.body; }
 
   play(name) {
     const m = MOVES[name];
     if (!m) return;
     const cur = this.move;
     // reações menores não cortam uma ordem que ainda está sendo dada
-    if (cur && cur.prio > m.prio && this.t < cur.dur * 0.7) return;
+    if (cur && cur.prio > m.prio && this.t < this.dur * 0.7) return;
     // golpes em sequência não recomeçam a mesma reação do zero
     if (cur === m && this.t < 0.45) return;
     this.move = m;
     this.t = 0;
-    this.body?.play(name);
+    this.dur = this.body?.play(name) ?? m.dur;
+    if (m.dur === Infinity) this.dur = Infinity;
   }
 
-  reset() { this.move = null; this.t = 0; this.focus.set(0, 0, 0); }
+  reset() { this.move = null; this.t = 0; this.focus.set(0, 0, 0); if (this.body) this.body.low = false; }
 
   update(time, dt, camera) {
     this.t += dt;
-    if (this.move && this.t >= this.move.dur) this.move = null;
+    if (this.move && this.t >= this.dur) this.move = null;
     const w = time * 2 + this.phase;
     const idle = { y: Math.sin(w) * 0.012, twist: Math.sin(w * 0.35) * 0.08, lx: -0.12, le: -0.55, rx: -0.12, re: -0.55, lz: 0.26, rz: -0.26, turn: Math.sin(w * 0.23) * 0.12 };
     const target = this.move ? this.move.pose(this.t) : idle;
@@ -191,14 +197,25 @@ class Trainer {
     // some quando a câmera encosta, para não tapar a luta
     if (camera) {
       const c = camera.position;
-      this.group.visible = Math.hypot(c.x, c.z - this.def.z) > 5.5 || this.throwT !== null;
+      this.group.visible = this.shown && (Math.hypot(c.x, c.z - this.def.z) > 5.5 || this.throwT !== null);
     }
 
-    if (this.realReady && this.realModel) {
-      if (this.throwT !== null) { applyBody(this.realModel, this.body.scrub(this.throwT), this.body.front, time, 0, 0.5); return; }
+    if (this.model) {
+      if (this.throwT !== null) { applyBody(this.realModel, this.body.scrub(this.throwT, dt, time), this.body.front, time, 0, 0.5); return; }
       this.body.update(dt, time, !!this.move, Math.atan2(Math.sin(this.yaw - this.body.front), Math.cos(this.yaw - this.body.front)));
     }
   }
+}
+
+// modelo na altura certa, virado para a frente e pronto para se mover
+export async function buildTrainer(id, front) {
+  const cast = CAST[id], wrapper = normalizeTrainerScene(cloneTrainerScene(await loadTrainerModel(id)), cast.height, cast.cane);
+  wrapper.userData.cape = cast.cape;
+  wrapper.userData.restY = 0.02;
+  wrapper.rotation.y = front;
+  const holder = new THREE.Group(); // o corpo é medido em relação ao chão
+  holder.add(wrapper);
+  return { wrapper, body: new TrainerBody(wrapper, cast, front) };
 }
 
 export function createTrainers(scene) {
@@ -207,10 +224,15 @@ export function createTrainers(scene) {
   return {
     list,
     react(side, move) { list[side]?.play(move); },
+    set(side, id) { return list[side].set(id); },
+    // o Pokémon está quase caindo: o treinador espera mais tenso
+    setLow(side, low) { if (list[side].body) list[side].body.low = low; },
     // arremesso da cutscene de entrada no instante t; null devolve o controle às reações
     throwAt(side, t) { list[side].throwT = t; },
     reset() { list.player.reset(); list.rival.reset(); },
     setStone() {},
+    // no menu eles já aparecem ao lado dos lutadores: os da arena saem de cena
+    show(on) { for (const t of Object.values(list)) if (t.shown !== on) t.group.visible = t.shown = on; },
     focus(player, rival) {
       list.player.focus.set(player.x * 0.4 + rival.x * 0.6, 0, player.z * 0.4 + rival.z * 0.6);
       list.rival.focus.set(rival.x * 0.4 + player.x * 0.6, 0, rival.z * 0.4 + player.z * 0.6);

@@ -583,8 +583,13 @@ export function createGLBModel(charId) {
   if (def.rig) {
     const additive = hasClips;
     // def.body / rig.body define o arquétipo ('biped' padrão ou 'quadruped')
+    // o rig é medido no tamanho original: com a altura final aplicada, as contas dos pés
+    // ficariam noutra escala e o corpo desceria mais do que devia, enterrando os pés
+    sizer.scale.setScalar(1);
     boneRig = buildBoneRig(visual, def.rig, rawClone, { additive, body: def.body, id: charId, height: def.height, gait: def.gait || (def.body === 'quadruped' ? 'gallop' : 'run'), solverData: entry.solverData });
     entry.solverData = boneRig.solverData;
+    sizer.scale.setScalar(size);
+    root.updateMatrixWorld(true);
     boneRig.phase = Math.random() * Math.PI * 2;
     boneRig.big = def.height > 2;
     boneRig.hover = !!def.hover;

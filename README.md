@@ -170,6 +170,10 @@ npm run preview   # serve o build de produção localmente
 
 Cada envio para a `main` monta o jogo e atualiza o site no GitHub Pages (`.github/workflows/publicar.yml`). Os caminhos são relativos (`base` em `vite.config.js`), então arquivos de `public/` precisam ser carregados com `import.meta.env.BASE_URL` na frente.
 
+### Jogar sem internet
+
+O botão **Baixar**, no menu do site, guarda o jogo inteiro no navegador (uns 46 MB) e, no Chrome e no Edge, pode instalá-lo como aplicativo. Depois disso o mesmo endereço abre sem internet; quem já baixou recebe a versão nova sozinho. O código está em `src/game/offline.js` e `public/sw.js`; a lista de arquivos (`arquivos.json`) é feita por `vite.config.js` no `npm run build`. O modo online continua precisando de internet.
+
 ### Tecnologias
 
 - [Three.js](https://threejs.org/) (`three@^0.187`) — renderização 3D, animação por esqueleto (`AnimationMixer`), carregamento de glTF com Draco (`GLTFLoader`, `DRACOLoader`, `SkeletonUtils`).

@@ -82,6 +82,8 @@ Alvo do playtest: i3 de 8ª geração, 8 GB de RAM, RX 580, 1080p a 60 fps.
 
 https://thelilucker.github.io/pokearena/, no GitHub Pages. Cada envio para a `main` atualiza o site sozinho. Endereço de arquivo de `public/` sempre com `import.meta.env.BASE_URL` na frente; começar com `/` quebra no site.
 
+Botão Baixar (`offline.js`, `public/sw.js`): com internet, o jogo vem sempre do site; a cópia só entra sem rede. Ela só vale quando `arquivos.json` está guardado, e esse arquivo é o último a entrar. O navegador do Claude não aceita service worker: teste no Chrome, Edge ou Brave.
+
 ## Versão portátil
 
 `PokeArena-portatil.zip` é um aplicativo Electron 45 para Windows: abre com dois cliques, sem Node, navegador ou internet.
